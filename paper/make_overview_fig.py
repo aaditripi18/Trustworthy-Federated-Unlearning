@@ -111,7 +111,7 @@ def main():
     box(ax, 631, 393, 855, 511, r"Frozen $\theta_o$", ["(no gradient)"], fc=GREY_FILL)
     box(ax, 893, 393, 1073, 511, None, ["Rollout map", r"$M_{\theta_o}(x)$"],
         fc=BLUE_FILL, ec=BLUE)
-    box(ax, 631, 612, 855, 729, r"Trainable $\theta$", [r"(initialised at $\theta_o$)"])
+    box(ax, 631, 612, 855, 729, r"Trainable $\theta$", [r"(initialized at $\theta_o$)"])
     box(ax, 893, 612, 1073, 729, None, ["Rollout map", r"$M_{\theta}(x)$"],
         fc=BLUE_FILL, ec=BLUE)
     ax.add_patch(Rectangle((1106, 393), 168, 336, fc=BLUE_FILL, ec=BLUE, lw=0.7, zorder=3))
