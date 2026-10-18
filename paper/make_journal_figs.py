@@ -89,5 +89,75 @@ def main():
     print("wrote fig_tradeoff")
 
 
+# ----------------------------------------------------------------------------- Fig. 2
+def _curves(path, seed=None):
+    """{seed: {config: [validation macro-AUROC per round]}} from a training log."""
+    import re
+    out, cur = {}, seed
+    rx = re.compile(r"\| (\S+) \| round (\d+)/\d+ \| val macroAUC=([0-9.]+)")
+    for line in open(path, encoding="utf-8", errors="replace"):
+        m = re.search(r"=== seed (\d+)[ ,]", line)
+        if m:
+            cur = int(m.group(1))
+            continue
+        m = rx.search(line)
+        if m and cur is not None:
+            out.setdefault(cur, {}).setdefault(m.group(1), []).append(float(m.group(3)))
+    return out
+
+
+def fig_training():
+    """Validation macro-AUROC: (a) from-scratch training, five seeds; (b) unlearning."""
+    from journal_data import EXP, NEW
+    ca = _curves(EXP / "full_experiment/run.log")
+    cb = _curves(EXP / "exp_a1/run.log")
+    for s, folder in ((45, "A_45"), (46, "tfu-seed-46-a")):
+        for w in ("original", "oracle"):
+            ca.setdefault(s, {}).update(_curves(NEW / f"base_{s}/new_seeds/run_{w}_{s}.log", s)[s])
+        ca[s].update(_curves(NEW / f"{folder}/new_seeds/run_A_{s}.log", s)[s])
+    seeds_a, seeds_b = [42, 43, 44, 45, 46], [42, 43, 44]
+    BLUE, GREEN, GREY, ORANGE = "#0072B2", "#009E73", "#6b6b6b", "#E69F00"
+    fig, axes = plt.subplots(1, 2, figsize=(3.5, 1.85), sharey=True,
+                             gridspec_kw={"width_ratios": [1.5, 1]})
+    ax = axes[0]
+    for i, s in enumerate(seeds_a):
+        for cfg, c, ls in (("original", BLUE, "-"), ("oracle", GREEN, "--")):
+            y = ca[s][cfg]
+            ax.plot(range(1, len(y) + 1), y, ls, color=c, lw=0.8, alpha=0.35 + 0.15 * i,
+                    label={"original": "Original (5 clients)", "oracle": "Oracle (4 clients)"}[cfg]
+                    if i == len(seeds_a) - 1 else None)
+            b = int(np.argmax(y))
+            ax.plot(b + 1, y[b], "o", color=c, ms=2.4)
+    ax.set_xticks(range(2, 16, 2))
+    ax.set_xlabel("FedAvg round (from scratch)")
+    ax.set_ylabel("validation macro-AUROC")
+    ax.set_title("(a) federated training", pad=3)
+    ax.legend(frameon=False, loc="lower right", handlelength=1.6, fontsize=6.5)
+    ax.grid(alpha=0.3, lw=0.4)
+
+    ax = axes[1]
+
+    def mean_curve(curves, cfg, seeds):
+        return np.mean([curves[s][cfg] for s in seeds], axis=0)
+
+    for curves, cfg, seeds, st, c, lab in (
+            (ca, "finetune_retain", seeds_a, "s-", GREY, "Plain, A"),
+            (ca, "epu@1", seeds_a, "D--", "#56B4E9", r"EPU $\lambda$=1, A"),
+            (cb, "finetune_retain", seeds_b, "o-", ORANGE, "Plain, B"),
+            (cb, "epu@100", seeds_b, "^--", BLUE, r"EPU $\lambda$=100, B")):
+        y = mean_curve(curves, cfg, seeds)
+        ax.plot(range(1, len(y) + 1), y, st, color=c, lw=1.0, ms=3.2, label=lab)
+    ax.set_xticks(range(1, 6))
+    ax.set_xlabel("unlearning round")
+    ax.set_title("(b) unlearning", pad=3)
+    ax.legend(frameon=False, loc="lower left", handlelength=1.8, fontsize=6.5)
+    ax.grid(alpha=0.3, lw=0.4)
+    fig.subplots_adjust(left=0.14, right=0.995, top=0.9, bottom=0.21, wspace=0.07)
+    fig.savefig(OUT / "fig_training5.png")
+    plt.close(fig)
+    print("wrote fig_training5")
+
+
 if __name__ == "__main__":
     main()
+    fig_training()
