@@ -1,0 +1,58 @@
+06:00:30 device cuda; 112120 labelled images; 984 boxes; seeds 43
+06:00:31 device cuda; 112120 labelled images; 984 boxes; seeds 42,44
+06:00:31 seed 43: 1000 probe images, 301 box images (343 boxes), 5823 members, 17371 non-members
+06:00:31 seed 42: 1000 probe images, 243 box images (263 boxes), 28430 members, 16129 non-members
+06:00:38 seed 42: models found -/original, -/oracle, A/finetune_retain, A/epu@0.5, A/epu@1, B/finetune_retain, B/epu@1, B/epu@10, B/epu@30, B/epu@100, GA/ga_only, GA/ga, GA/ga_epu@1
+06:00:38 seed 43: models found -/original, -/oracle, A/finetune_retain, A/epu@0.5, A/epu@1, B/finetune_retain, B/epu@1, B/epu@10, B/epu@30, B/epu@100, GA/ga_only, GA/ga, GA/ga_epu@1
+06:05:25 seed 43: images loaded in 287s
+06:08:36 seed 42: images loaded in 478s
+06:08:51   -/original: macro-AUROC 0.7978 (log 0.7978) | 197s
+06:13:20   -/oracle: macro-AUROC 0.7972 (log 0.7972) | 269s
+06:13:58   -/original: macro-AUROC 0.8059 (log 0.8059) | 315s
+06:17:34   A/finetune_retain: macro-AUROC 0.8021 (log 0.8021) | 254s
+06:19:07   -/oracle: macro-AUROC 0.8021 (log 0.8021) | 308s
+06:21:05   A/epu@0.5: macro-AUROC 0.8013 (log 0.8013) | 211s
+06:23:37   A/finetune_retain: macro-AUROC 0.8076 (log 0.8076) | 270s
+06:24:38   A/epu@1: macro-AUROC 0.8020 (log 0.8020) | 213s
+06:28:21   A/epu@0.5: macro-AUROC 0.8071 (log 0.8071) | 284s
+06:28:26   B/finetune_retain: macro-AUROC 0.7867 (log 0.7867) | 228s
+06:32:41   B/epu@1: macro-AUROC 0.7875 (log 0.7875) | 256s
+06:33:34   A/epu@1: macro-AUROC 0.8064 (log 0.8064) | 313s
+06:36:27   B/epu@10: macro-AUROC 0.7836 (log 0.7836) | 226s
+06:38:18   B/finetune_retain: macro-AUROC 0.7891 (log 0.7891) | 284s
+06:40:02   B/epu@30: macro-AUROC 0.7840 (log 0.7840) | 215s
+06:42:46   B/epu@1: macro-AUROC 0.7890 (log 0.7890) | 268s
+06:43:33   B/epu@100: macro-AUROC 0.7824 (log 0.7824) | 211s
+06:47:26   GA/ga_only: macro-AUROC 0.7540 (log 0.7540) | 232s
+06:47:34   B/epu@10: macro-AUROC 0.7864 (log 0.7864) | 288s
+06:51:48   GA/ga: macro-AUROC 0.8018 (log 0.8018) | 262s
+06:52:54   B/epu@30: macro-AUROC 0.7905 (log 0.7905) | 320s
+06:55:34   GA/ga_epu@1: macro-AUROC 0.8031 (log 0.8031) | 226s
+06:57:34   B/epu@100: macro-AUROC 0.7913 (log 0.7913) | 280s
+06:59:13 seed 43: 78 self-checks, 0 mismatch(es)
+06:59:13 seed 43: written to /kaggle/working/journal
+06:59:13 JOURNAL ANALYSES OK
+07:02:05   GA/ga_only: macro-AUROC 0.7828 (log 0.7828) | 271s
+07:06:03   GA/ga: macro-AUROC 0.8072 (log 0.8072) | 238s
+07:10:01   GA/ga_epu@1: macro-AUROC 0.8081 (log 0.8081) | 238s
+07:15:41 seed 42: 78 self-checks, 0 mismatch(es)
+07:15:41 seed 42: written to /kaggle/working/journal
+07:15:41 seed 44: 1000 probe images, 263 box images (296 boxes), 11998 members, 16699 non-members
+07:17:46 seed 44: models found -/original, -/oracle, A/finetune_retain, A/epu@0.5, A/epu@1, B/finetune_retain, B/epu@1, B/epu@10, B/epu@30, B/epu@100, GA/ga_only, GA/ga, GA/ga_epu@1
+07:20:59 seed 44: images loaded in 192s
+07:24:00   -/original: macro-AUROC 0.8116 (log 0.8116) | 178s
+07:26:59   -/oracle: macro-AUROC 0.8078 (log 0.8078) | 179s
+07:29:59   A/finetune_retain: macro-AUROC 0.8086 (log 0.8086) | 180s
+07:32:59   A/epu@0.5: macro-AUROC 0.8084 (log 0.8084) | 180s
+07:35:59   A/epu@1: macro-AUROC 0.8083 (log 0.8083) | 180s
+07:38:59   B/finetune_retain: macro-AUROC 0.7900 (log 0.7900) | 180s
+07:42:00   B/epu@1: macro-AUROC 0.7918 (log 0.7918) | 180s
+07:44:59   B/epu@10: macro-AUROC 0.7919 (log 0.7919) | 179s
+07:48:00   B/epu@30: macro-AUROC 0.7910 (log 0.7910) | 180s
+07:51:00   B/epu@100: macro-AUROC 0.7881 (log 0.7881) | 180s
+07:54:01   GA/ga_only: macro-AUROC 0.7615 (log 0.7615) | 182s
+07:57:03   GA/ga: macro-AUROC 0.8090 (log 0.8090) | 181s
+08:00:05   GA/ga_epu@1: macro-AUROC 0.8088 (log 0.8088) | 182s
+08:04:01 seed 44: 78 self-checks, 0 mismatch(es)
+08:04:02 seed 44: written to /kaggle/working/journal
+08:04:02 JOURNAL ANALYSES OK

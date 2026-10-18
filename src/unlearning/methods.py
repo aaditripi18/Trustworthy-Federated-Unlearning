@@ -66,3 +66,4 @@ def finetune_retain(cfg: dict, forget_client: int, original_params,
 # avoid a circular import at definition time).
 from . import epu  # noqa: E402,F401  (registers "epu")
 from . import pga  # noqa: E402,F401  (registers "pga")
+from . import anchors  # noqa: E402,F401  (registers "anchor_l2", "anchor_kd")
