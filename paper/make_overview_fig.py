@@ -77,7 +77,7 @@ def main():
     txt(ax, 441, 40, "(b) Unlearning after the erasure request of client $u$", fs=FS_P,
         ha="left", fontweight="bold")
     txt(ax, 1368, 40, "(c) Evaluation", fs=FS_P, ha="left", fontweight="bold")
-    txt(ax, 1670, 68, "on the held-out test split", fs=FS_S, style="italic")
+    txt(ax, 1670, 68, "on held-out images", fs=FS_S, style="italic")
 
     # ------------------------------------------------------------------ (a)
     box(ax, 33, 92, 372, 204, "NIH ChestX-ray14", ["112,120 radiographs", "14 findings"])
@@ -152,18 +152,21 @@ def main():
 
     # ------------------------------------------------------------------ (c)
     box(ax, 1380, 126, 1581, 1154)
-    rows(ax, 1480.5, 559, [("Models", True), ("compared", True), ("", False),
+    rows(ax, 1480.5, 425, [("Models", True), ("compared", True), ("", False),
                            (r"Original $\theta_o$", False), (r"Oracle $\theta^*$", False),
-                           (r"Plain ($\lambda$ = 0)", False), (r"EPU ($\lambda$ > 0)", False)])
+                           (r"Plain ($\lambda$ = 0)", False), (r"EPU ($\lambda$ > 0)", False),
+                           ("", False), ("Baseline", True), ("GA, GA+EPU", False),
+                           ("", False), ("Controls", True), ("L2-SP,", False),
+                           ("distillation", False)])
     ax.add_patch(Rectangle((1637, 126), 333, 1028, fc="none", ec=PANEL, lw=0.6, zorder=1))
     arrow(ax, [(1581, 640), (1637, 640)])
     box(ax, 1654, 159, 1953, 377, "Utility", ["macro-AUROC, mAP,", "precision, recall, F1"])
     box(ax, 1654, 405, 1953, 623, "Forgetting",
-        ["membership-inference", "AUC, forget loss,", "distance to oracle"])
+        ["loss-threshold MIA,", "Oracle-calibrated audit", "on the full image set"])
     box(ax, 1654, 651, 1953, 869, "Explanation",
-        ["cosine, Pearson,", r"MSE, IoU vs. $\theta_o$", r"(stability) and $\theta^*$",
-         "(oracle fidelity)"])
-    box(ax, 1654, 897, 1953, 1114, "Efficiency", ["wall-clock time,", "speed-up vs. oracle"])
+        ["rollout, Chefer, Grad-CAM:", r"IoU vs. $\theta_o$ and $\theta^*$;",
+         "radiologist boxes;", "deletion test"])
+    box(ax, 1654, 897, 1953, 1114, "Efficiency", ["wall-clock time,", "speed-up vs. Oracle"])
 
     txt(ax, 1000, 1274, "Seeds 42–46 (setting A, gradient ascent) and 42–44 (setting B, anchor "
         "controls): split, partition and training repeated per seed.   NVIDIA Tesla T4; PyTorch "
