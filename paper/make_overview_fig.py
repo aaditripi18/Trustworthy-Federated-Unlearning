@@ -87,7 +87,10 @@ def main():
     for i, (a, b) in enumerate(((48, 83), (93, 156), (166, 214), (224, 304), (314, 357))):
         ax.add_patch(Rectangle((a, 548), b - a, 42, fc=GREY_FILL if i == 0 else "#ffffff",
                                ec=INK, lw=0.6, zorder=4))
-    txt(ax, 65.5, 568, "$u$")
+    # one box per client; widths suggest the unequal client sizes; u (grey) is forgotten
+    for (a, b), lab in zip(((48, 83), (93, 156), (166, 214), (224, 304), (314, 357)),
+                           ("$u$", "1", "2", "3", "4")):
+        txt(ax, (a + b) / 2, 568, lab)
     box(ax, 33, 656, 372, 869, "FedAvg training",
         ["DeiT-Small, ImageNet init.", "2 local epochs, weighted BCE", "warm-up + cosine LR",
          "early stopping on validation"])
