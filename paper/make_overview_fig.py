@@ -162,8 +162,9 @@ def main():
          "(oracle fidelity)"])
     box(ax, 1654, 897, 1953, 1114, "Efficiency", ["wall-clock time,", "speed-up vs. oracle"])
 
-    txt(ax, 1000, 1274, "Three seeds (42, 43, 44): data split, client partition and training are "
-        "repeated for every seed.   Single NVIDIA Tesla T4; PyTorch and timm.", style="italic")
+    txt(ax, 1000, 1274, "Seeds 42–46 (setting A, gradient ascent) and 42–44 (setting B, anchor "
+        "controls): split, partition and training repeated per seed.   NVIDIA Tesla T4; PyTorch "
+        "and timm.", style="italic")
 
     fig.savefig(OUT / "fig_overview.png")
     plt.close(fig)
