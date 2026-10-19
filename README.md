@@ -218,8 +218,10 @@ layout; the synthetic dataset in `configs/data.yaml` runs end-to-end without it.
 ## Interactive demo
 
 A CPU-friendly Streamlit dashboard walks through diagnosis, before/after
-unlearning, and the measured results table using the real trained
-checkpoints — nothing simulated.
+unlearning, and the full results of the paper (read from the same result files)
+using the real trained checkpoints — nothing simulated. It is meant to run
+**locally only**: `.streamlit/config.toml` binds it to `localhost` and hides
+Streamlit's "Deploy" button, and the project is not hosted anywhere.
 
 ```bash
 pip install -r demo/requirements-demo.txt

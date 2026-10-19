@@ -3,3 +3,10 @@
 # streamlit_app.py derives itself from the active theme, so both modes work.
 [browser]
 gatherUsageStats = false
+
+# Local use only: listen on this machine and hide Streamlit's "Deploy" button.
+[server]
+address = "localhost"
+
+[client]
+toolbarMode = "minimal"

@@ -41,6 +41,38 @@ PRES_FIGS = ASSETS / "figures"
 # Derived results behind the paper: setting-A stability, membership audit,
 # gradient-ascent baseline, and the block diagram.
 PAPER = REPO_ROOT / "paper"
+FIGS_PAPER = PAPER / "figures"
+# The site reads the same pooled results as the paper (paper/journal_data.py), so every
+# number shown here is the number printed in the paper.
+sys.path.insert(0, str(PAPER))
+try:
+    import journal_data as JD
+except Exception:                                    # result files missing
+    JD = None
+
+
+def jv(df, setting, config, col, **kw):
+    """mean over the seeds of a setting."""
+    return JD.mean(df, setting, config, col, **kw)
+
+
+def jm(df, setting, config, col, nd=3, **kw):
+    """'mean ± s.d.' over the seeds of a setting."""
+    return JD.ms(df, setting, config, col, nd=nd, **kw).replace("±", " ± ")
+
+
+def jpair(df, setting, config, col, **kw):
+    """paired difference from the setting's baseline (Plain, or GA after ascent)."""
+    return JD.paired(df, setting, config, col, **kw)
+
+
+def sgn(x, nd=3):
+    return JD.signed(x, nd)
+
+
+def pstr(r):
+    p = r["p"]
+    return "p < 0.001" if p < 0.001 else (f"p = {p:.3f}" if p < 0.01 else f"p = {p:.2f}")
 
 PROJECT_TITLE = ("Attention-Fidelity-Preserving Federated Unlearning with "
                  "Vision Transformers for Chest X-Rays")
@@ -931,10 +963,7 @@ page = st.session_state.page
 gt_map = load_groundtruth(str(DEFAULT_CSV))
 sum_main = load_summary(str(FULL_EXP))
 sum_sweep = load_summary(str(SWEEP_EXP))
-stab_a = paper_table("setting_a_stability.csv")
-audit = paper_table("forgetting_attacks.csv", ("setting", "config"))
-ga_res = paper_table("ga_results.csv")
-HAVE_PAPER = bool(stab_a and audit and ga_res)
+HAVE_PAPER = JD is not None
 sel_summary = load_summary(str(sel_exp))
 sel_seed_dir = sel_exp / seed_choice
 orig_ckpt = FULL_EXP / seed_choice / "original.pt"     # canonical home of orig/oracle
@@ -994,29 +1023,26 @@ if page == "Home":
             '<span class="badge">DeiT-Small · Vision Transformer</span>'
             '<span class="badge">NIH ChestX-ray14 · 112,120 images · 14 findings</span>'
             '<span class="badge">FedAvg · 5 clients · non-IID</span>'
-            '<span class="badge">3 seeds · oracle-benchmarked</span>',
+            '<span class="badge">5 seeds (main setting) · oracle-benchmarked</span>',
             unsafe_allow_html=True)
 
-        if sum_main:
-            r = {x["config"]: x for x in sum_main["tables"]["comparison"]}
+        if HAVE_PAPER:
             st.markdown("")
             kpi_row([
-                ("Diagnostic quality", f"{mean_of(r['original']['macro_auc']):.3f}",
-                 "macro-AUROC of the federated model (0.5 = chance)"),
+                ("Diagnostic quality", f"{jv(JD.RUN, '-', 'original', 'macro_auc'):.3f}",
+                 "macro-AUROC of the federated model, five seeds (0.5 = chance)"),
                 ("Membership trace",
-                 (f"{audit[('-', 'original')]['positive_auc'][0]:.3f} → "
-                  f"{audit[('A', 'finetune_retain')]['positive_auc'][0]:.3f}")
-                 if HAVE_PAPER else "—",
+                 f"{jv(JD.MIA, '-', 'original', 'positive_auc'):.3f} → "
+                 f"{jv(JD.MIA, 'A', 'finetune_retain', 'positive_auc'):.3f}",
                  "calibrated audit AUC, Original → after unlearning "
                  "(0.5 = chance): reduced, not removed"),
                 ("Explanation preserved",
-                 (f"{stab_a['finetune_retain']['expl_iou_to_original'][0]:.2f} → "
-                  f"{stab_a['epu@1']['expl_iou_to_original'][0]:.2f}")
-                 if HAVE_PAPER else "—",
-                 "overlap of attention maps with the Original, Plain → EPU"),
+                 f"{jv(JD.SIM, 'A', 'finetune_retain', 'iou_to_original', explainer='rollout'):.2f} → "
+                 f"{jv(JD.SIM, 'A', 'epu@1', 'iou_to_original', explainer='rollout'):.2f}",
+                 "overlap (IoU) of rollout maps with the Original, Plain → EPU"),
                 ("Cost of unlearning",
-                 f"{mean_of(r['finetune_retain']['speedup_vs_oracle']):.1f}× faster",
-                 "than retraining from scratch"),
+                 f"{jv(JD.RUN, 'A', 'finetune_retain', 'speedup_vs_oracle', seeds=[42, 43, 44]):.1f}× faster",
+                 "than retraining from scratch (AWS seeds 42–44)"),
             ])
 
         section("The pipeline")
@@ -1038,10 +1064,11 @@ if page == "Home":
                "then a data-weighted average of the returned weights.",
                "The result is the <strong>Original model</strong> — the artefact "
                "unlearning must edit.",
-               "Client 0 requests removal. Three procedures run: Oracle "
-               "(retrain), Plain (fine-tune), EPU (fine-tune + explanation anchor).",
+               "Client 0 requests removal. The Oracle is retrained, Plain fine-tunes, "
+               "and EPU fine-tunes with the explanation anchor; a gradient-ascent "
+               "baseline and two generic anchors are compared as well.",
                "Every model is scored on four axes, against both the Original "
-               "and the oracle, across three seeds."])
+               "and the oracle, with five seeds in the main setting."])
         if (PAPER / "figures" / "fig_overview.png").exists():
             st.image(str(PAPER / "figures" / "fig_overview.png"), width="stretch")
             st.caption("Block diagram of the study. (a) Data, patient-level split, "
@@ -1050,8 +1077,9 @@ if page == "Home":
                        "without the client; in EPU each remaining client compares "
                        "the rollout map of a trainable copy with that of the frozen "
                        "Original and adds this explanation loss, weighted by λ, to "
-                       "the task loss (λ = 0 gives Plain). (c) Models and metrics "
-                       "compared. The gradient-ascent baseline is not drawn.")
+                       "the task loss (λ = 0 gives Plain). (c) Models compared, including "
+                       "the gradient-ascent baseline and the anchor controls, and the "
+                       "four groups of metrics.")
 
         section("How to read this archive")
         st.markdown(
@@ -1216,43 +1244,44 @@ elif page == "02 · Unlearning & Forgetting":
             "present** in the image. The calibrated attacks need the retrained "
             "oracle, so they are an auditor's tool, not an outside attacker's.")
         if HAVE_PAPER:
-            _o = audit[("-", "original")]
-            _p = audit[("A", "finetune_retain")]
-            _e = audit[("A", "epu@1")]
+            _o = {c: jv(JD.MIA, "-", "original", c) for c in ("loss_auc", "positive_auc")}
+            _p = jv(JD.MIA, "A", "finetune_retain", "positive_auc")
+            _e = jv(JD.MIA, "A", "epu@1", "positive_auc")
             kpi_row([
-                ("Loss-threshold attack · Original", f"{_o['loss_auc'][0]:.3f}",
+                ("Loss-threshold attack · Original", f"{_o['loss_auc']:.3f}",
                  "at chance before anything is removed — this attack is "
-                 "uninformative here"),
-                ("Calibrated audit · Original", f"{_o['positive_auc'][0]:.3f}",
+                 "close to chance before anything is removed"),
+                ("Calibrated audit · Original", f"{_o['positive_auc']:.3f}",
                  "positive-finding attack: a weak but real trace of client 0"),
                 ("Calibrated audit · after unlearning",
-                 f"{_p['positive_auc'][0]:.3f} / {_e['positive_auc'][0]:.3f}",
+                 f"{_p:.3f} / {_e:.3f}",
                  "Plain / EPU λ=1, setting A: lower, not at chance, and the "
                  "same for both"),
             ])
 
         section("The honest nuance")
         st.markdown(
-            "With the loss-threshold attack used during the runs, **every** model "
-            "scores ≈ 0.50 — the Original included, because a well-regularised "
+            "With the loss-threshold attack, **every** model scores close to 0.5 "
+            "(0.53 for the Original on the full image set), because a well-regularised "
             "model trained on 100k+ images barely memorises individual samples. "
             "An attack that reads 0.5 before unlearning cannot show that "
             "unlearning worked.\n\n"
             "The calibrated audit does detect something. What it shows, as "
             "measured:\n"
-            "- **Fine-tuning reduces the trace but does not remove it.** The "
-            "audit AUC falls in all 24 comparisons with the Original, to "
-            "0.55–0.57 in setting A and 0.53–0.55 in setting B.\n"
+            "- **Fine-tuning reduces the trace but does not remove it.** On the "
+            "full image set the audit AUC falls in all 30 seed-level comparisons "
+            "with the Original (29 exclude zero), to 0.59 in setting A and "
+            "0.53–0.54 in setting B.\n"
             "- **EPU and Plain do not differ measurably** under fine-tuning: "
             "anchoring to the Original shows no sign of retaining more of the "
             "client.\n"
             "- **Part of the signal is the client's label mix**, not its "
             "individual records: computed within a single finding, the "
-            "Original's AUC drops to about 0.55.\n"
+            "Original's AUC is 0.59 instead of 0.62.\n"
             "- **After gradient ascent, EPU keeps slightly more of the trace** "
             "than plain repair (Results page).\n\n"
-            "So the claim is *partial* forgetting, audited on a subset of the "
-            "data with three seeds and no shadow models. We also verify the "
+            "So the claim is *partial* forgetting, audited on the full image set "
+            "(five seeds for setting A) without shadow models. We also verify the "
             "*procedure*: the forgotten client's data is excluded from every "
             "step of Plain and EPU.")
         takeaway("Unlearning is a <b>three-way trade-off</b> (forget · keep "
@@ -1323,30 +1352,32 @@ elif page == "03 · EPU — proposed method":
             "\"Preserving explanations\" means preserving them **relative to the "
             "model the clinicians already validated** — the Original. The oracle "
             "defines correct *forgetting*; the Original defines correct "
-            "*explanation*. We measure fidelity to both, and they agree closely "
-            "because the Original and oracle attend similarly (cosine ≈ 0.96).")
+            "*explanation*. We measure both, and they do **not** coincide: the "
+            "Oracle's own rollout maps overlap the Original's with an IoU of only "
+            "about 0.54, less than plain fine-tuning's. Preserving the validated "
+            "explanation and matching the oracle are different objectives.")
 
-        section("Why λ = 1 was too weak")
+        section("How strong should λ be?")
         st.markdown(
             "Measured on our runs: $L_{task} \\approx 0.30$ and $L_{exp} \\approx "
-            "0.011$ (attention maps are already min-max normalised, so their MSE "
-            "is small). At **λ = 1** the explanation term contributes")
+            "0.011$ (the maps are min-max normalised, so their MSE is small). At "
+            "**λ = 1** the explanation term carries")
         formula(r"\frac{1 \times 0.011}{0.30 + 0.011} \;\approx\; 3.5\%",
-                "Share of the total gradient signal carried by the explanation term "
-                "at λ = 1 — far too small to steer training.")
+                "Share of the loss carried by the explanation term at λ = 1.")
         st.markdown(
-            "of the gradient signal — a whisper. Balance ($\\lambda L_{exp} "
-            "\\approx L_{task}$) needs $\\lambda \\approx 0.30/0.011 \\approx 27$. "
-            "That arithmetic *predicted* the λ-sweep experiment (λ = 10, 30, 100), "
-            "and the sweep behaved exactly as predicted — the explanation gain over "
-            "Plain appears only once λ reaches the tens (see Results).")
+            "of the loss — yet that is already enough to matter, because the term acts "
+            "directly on the attention. In setting A, λ = 1 raises the overlap of the "
+            "rollout maps with the Original's from 0.71 to 0.81 (all five seeds). In "
+            "setting B, where fine-tuning moves the maps further, the gain grows "
+            "steadily with λ: 0.60 for Plain, 0.73 at λ = 1, 0.79 at λ = 10, 0.83 at "
+            "λ = 30 and 0.87 at λ = 100 (see Results).")
         takeaway("EPU changes <b>one line of the loss</b>. That minimalism is the "
                  "point: the entire measured difference between Plain and EPU is "
                  "the price and value of explanation preservation.")
         nextbox()
     with side:
         toc(["The objective", "Why the anchor is the Original, not the oracle",
-             "Why λ = 1 was too weak"])
+             "How strong should λ be?"])
 
 
 # ===========================================================================
@@ -1397,10 +1428,10 @@ elif page == "04 · Attention Rollout":
             "- It is **differentiable** in our implementation, so the EPU loss can "
             "push gradients *through the explanation itself* during unlearning — "
             "the property the whole method depends on.\n"
-            "- Honest caveat: rollout is an approximation of information flow, and "
-            "we use it consistently for training and evaluation, so all comparisons "
-            "are like-for-like. We also measure with four metrics (cosine, Pearson, "
-            "IoU, MSE) rather than trusting a single number.")
+            "- Honest caveat: rollout is an approximation of information flow and "
+            "ignores the class. We therefore also measure two class-specific "
+            "explainers that EPU never optimises (Chefer relevance and Grad-CAM): "
+            "EPU preserves the rollout maps but **not** those (Results).")
         takeaway("Rollout turns 12 layers × 6 heads of attention into one 14×14 "
                  "map of <b>visual evidence</b> — differentiable, so EPU can "
                  "optimise it, and measurable, so the evidence pages can score it.")
@@ -1632,116 +1663,54 @@ elif page == "Unlearning":
                     }), hide_index=True, width="stretch")
 
                 section("Learning vs unlearning — what changed on each axis")
-                if sel_summary:
-                    _rows = {r["config"]: r
-                             for r in sel_summary["tables"]["comparison"]}
-                    if method.startswith("Plain"):
-                        _key = "finetune_retain"
-                    elif method.startswith("Oracle"):
-                        _key = "oracle"
-                    else:
-                        _lam = re.findall(r"λ=([\d.]+)", method)
-                        _key = f"epu@{float(_lam[0]):g}" if _lam else None
-
-                    if _key in _rows and "original" in _rows:
-                        _o, _u = _rows["original"], _rows[_key]
-
-                        def _ba(metric, fmt="{:.3f}"):
-                            a, b = mean_of(_o[metric]), mean_of(_u[metric])
-                            return fmt.format(a), fmt.format(b), b - a
-
-                        a1, b1, d1 = _ba("macro_auc")
-                        a2, b2, d2 = _ba("mia_auc")
-                        a3, b3, d3 = _ba("pred_dist_to_oracle")
-                        h_o = mean_of(_o["wall_time_s"]) / 3600
-                        h_u = mean_of(_u["wall_time_s"]) / 3600
+                _setting = "A" if exp_choice.startswith("Main") else "B"
+                if method.startswith("Plain"):
+                    _key = "finetune_retain"
+                elif method.startswith("Oracle"):
+                    _key = "oracle"
+                else:
+                    _lam = re.findall(r"λ=([\d.]+)", method)
+                    _key = f"epu@{float(_lam[0]):g}" if _lam else None
+                _st = "-" if _key == "oracle" else _setting
+                _seeds = "seeds 42–46" if _setting == "A" and _key != "oracle" else (
+                    "seeds 42–46" if _key == "oracle" else "seeds 42–44")
+                if HAVE_PAPER and _key:
+                    try:
                         kpi_row([
-                            ("Diagnosis · macro-AUROC", f"{a1} → {b1}",
-                             f"Δ {d1:+.3f} — must <b>not</b> change: the model has "
-                             "to stay a good classifier"),
-                            ("Loss-threshold MIA AUC", f"{a2} → {b2}",
-                             f"Δ {d2:+.3f} — at chance (0.50) before and after, "
-                             "so this attack says nothing; see the calibrated "
-                             "audit on page 02"),
-                            ("Behaviour · distance to oracle", f"{a3} → {b3}",
-                             f"Δ {d3:+.3f} — this <b>should</b> move: the model "
-                             "shifts toward one that never saw the client"),
-                            ("Cost · training time",
-                             f"{h_o:.1f} h → {h_u:.1f} h",
-                             f"{mean_of(_u['speedup_vs_oracle']):.1f}× the oracle's "
-                             "speed — the practical reason to unlearn"),
+                            ("Diagnosis · macro-AUROC",
+                             f"{jv(JD.RUN, '-', 'original', 'macro_auc'):.3f} → "
+                             f"{jv(JD.RUN, _st, _key, 'macro_auc'):.3f}",
+                             "Original → this model; the model has to stay a good "
+                             "classifier"),
+                            ("Rollout overlap with the Original",
+                             f"{jv(JD.SIM, _st, _key, 'iou_to_original', explainer='rollout'):.3f}",
+                             "IoU of salient regions on 1,000 test images (1 = identical)"),
+                            ("Membership audit AUC",
+                             f"{jv(JD.MIA, '-', 'original', 'positive_auc'):.3f} → "
+                             f"{jv(JD.MIA, _st, _key, 'positive_auc'):.3f}"
+                             if _key != "oracle" else "reference",
+                             "calibrated positive-findings attack (0.5 = chance)"),
                         ])
-                        st.markdown(
-                            "Read the four axes together: **three of them should "
-                            "barely move and one of them should.** Diagnosis and "
-                            "the loss-threshold membership signal stay put — the "
-                            "model remains just as good a classifier, and that "
-                            "simple attack could not single out the forgotten "
-                            "client even before unlearning (the stronger audit on "
-                            "page 02 can). What genuinely changes is the model's "
-                            "*behaviour relative to the oracle*: it moves toward the "
-                            "model that never saw client 0. Explanation fidelity, "
-                            "the fourth axis, is the one this project adds — and it "
-                            "is measured in full on the **Results & Verdict** page.")
-                    else:
-                        st.info("Select a method with matching summary metrics to "
-                                "see the axis-by-axis comparison.")
-
-                section("The measured story across three seeds")
-                if sel_summary:
-                    import pandas as pd
-                    nice = {"original": "Original", "finetune_retain": "Plain",
-                            "oracle": "Oracle"}
-                    st.dataframe(pd.DataFrame([{
-                        "Model": nice.get(r["config"],
-                                          r["config"].replace("epu@", "EPU λ=")),
-                        "Macro-AUROC": r["macro_auc"],
-                        "MIA AUC (loss threshold)": r["mia_auc"],
-                        "Expl. cosine → oracle": r["expl_cos_to_oracle"],
-                        "Speedup vs oracle": r["speedup_vs_oracle"],
-                    } for r in sel_summary["tables"]["comparison"]]),
-                        hide_index=True, width="stretch")
-                    st.caption("How to read: the loss-threshold MIA is ≈ 0.50 "
-                               "for every model, the Original included, so it does "
-                               "not verify forgetting (page 02 has the calibrated "
-                               "audit) · cosine to the oracle is ≈ 0.96 for all · "
-                               "speedup > 1 ⇒ "
-                               "cheaper than the oracle's retrain. Mean ± std over "
-                               "seeds 42/43/44.")
-                section("How to read this comparison")
-                _st = per_config_stats(str(SWEEP_EXP))
-                if _st and "oracle" in _st:
-                    kpi_row([
-                        ("Plain — cosine → Original",
-                         f"{_st['finetune_retain']['expl_cos_to_original'][0]:.4f}",
-                         "a warm-started fine-tune stays close to the Original"),
-                        ("Oracle — cosine → Original",
-                         f"{_st['oracle']['expl_cos_to_original'][0]:.4f}",
-                         "an independent run from scratch is the *least* similar"),
-                        ("EPU λ=100 — cosine → Original",
-                         f"{_st['epu@100']['expl_cos_to_original'][0]:.4f}",
-                         "the anchor holds the reasoning in place"),
-                    ])
+                        st.caption(f"Mean over {_seeds} — the numbers of the paper. The "
+                                   "images above are one seed and one radiograph.")
+                    except (KeyError, IndexError):
+                        st.info("No pooled result for this model.")
                 st.markdown(
                     "**Three things worth knowing before you compare the two "
                     "images above.**\n\n"
                     "1. **The number beside the images is for *this one image*; "
-                    "the table is a 96-image average over three seeds.** A single "
-                    "radiograph can sit above or below the average — the table is "
-                    "the claim, the image is the illustration.\n"
+                    "the cards are averages over 1,000 test images and all seeds.** "
+                    "A single radiograph can sit above or below the average — the "
+                    "averages are the claim, the image is the illustration.\n"
                     "2. **The Oracle will look the *most* different, and that is "
-                    "correct.** It is an entirely independent training run from a "
-                    "different random initialisation, so it reaches a different "
-                    "solution with different attention — even though it is the "
-                    "gold standard for forgetting. Being the reference for "
-                    "*forgetting* does not make it the reference for *appearance*. "
-                    "Measured across the sweep, the oracle is in fact **further** "
-                    "from the Original than Plain is.\n"
+                    "correct.** It is an independent training run, so it reaches a "
+                    "different solution with different attention — even though it is "
+                    "the gold standard for forgetting. Its maps overlap the Original's "
+                    "*less* than Plain's do.\n"
                     "3. **Small prediction shifts are the expected outcome.** "
                     "Unlearning removes one client of five from a model trained on "
                     "over 100,000 images; the remaining four still support the same "
-                    "findings. A large swing would suggest instability, not "
-                    "successful forgetting.")
+                    "findings.")
                 takeaway("Unlearning is <b>shown</b> as a three-part exhibit: the "
                          "procedure excluded the client, the calibrated audit "
                          "finds less of its trace than before, and the attention "
@@ -1750,9 +1719,7 @@ elif page == "Unlearning":
         nextbox()
     with side:
         toc(["Before → after on one image",
-             "Learning vs unlearning — what changed on each axis",
-             "The measured story across three seeds",
-             "How to read this comparison"])
+             "Learning vs unlearning — what changed on each axis"])
 
 
 # ===========================================================================
@@ -1762,454 +1729,257 @@ elif page == "Results & Verdict":
     topbar("Evidence", "results &amp; verdict")
     art, side = st.columns([3, 1], gap="large")
     with art:
-        kicker("Evidence · three seeds · mean ± std")
-        display("Results &amp; the honest verdict: did EPU beat Plain?")
-        lede("Two fine-tuning settings were run. <b>Setting A</b> (the main "
-             "experiment, λ = 0.5 and 1) is mild and keeps accuracy; <b>setting B</b> "
-             "(the λ-sweep, λ = 1 to 100) fine-tunes harder. Against the retrain "
-             "oracle EPU and Plain are indistinguishable in both. Against the "
-             "pre-unlearning model — the objective EPU optimises — EPU is more "
-             "stable in both. A stronger membership audit and a second unlearning "
-             "baseline, gradient ascent, were added afterwards. Below is exactly "
-             "what was measured.")
-
-        if sum_main and sum_sweep:
-            m_rows = {r["config"]: r for r in sum_main["tables"]["comparison"]}
-            s_rows = {r["config"]: r for r in sum_sweep["tables"]["comparison"]}
-
-            section("Act 1 — Setting A: no gain against the oracle, a gain against the Original")
-            kpi_row([
-                ("Plain — explanation cos → oracle",
-                 m_rows["finetune_retain"]["expl_cos_to_oracle"],
-                 "already very high without any help"),
-                ("Best EPU (λ=0.5) — cos → oracle",
-                 m_rows["epu@0.5"]["expl_cos_to_oracle"],
-                 "statistically identical — no gain on this reference"),
-            ])
-            st.markdown("> Finding recorded by the run, against the oracle "
-                        f"reference: *{sum_main['findings']['statement']}*")
-            if HAVE_PAPER:
-                st.markdown(
-                    "The run logged similarity to the oracle only. Similarity to "
-                    "the **Original** was computed afterwards from the saved "
-                    "checkpoints, with the same code and probe images (the "
-                    "computation reproduces the logged oracle similarities):")
-                kpi_row([
-                    ("Plain — IoU → Original",
-                     pm(stab_a["finetune_retain"]["expl_iou_to_original"]),
-                     "the attended regions drift although accuracy does not"),
-                    ("EPU λ=0.5 — IoU → Original",
-                     pm(stab_a["epu@0.5"]["expl_iou_to_original"]),
-                     "higher in every seed"),
-                    ("EPU λ=1 — IoU → Original",
-                     pm(stab_a["epu@1"]["expl_iou_to_original"]),
-                     "higher in every seed, macro-AUROC unchanged"),
-                ])
-                st.markdown(
-                    "So setting A is not a null result on the stated objective: "
-                    "EPU keeps the maps closer to the pre-unlearning model at the "
-                    "operating point that preserves utility.")
-
-            section("Act 2 — λ-sweep: the predicted effect appears")
-            import pandas as pd
-            ab = sum_sweep["tables"]["ablation_lambda"]
-            st.dataframe(pd.DataFrame([{
-                "Config": r["config"].replace("epu@", "EPU λ="),
-                "λ": r["lambda"],
-                "Expl. cosine → oracle": r["expl_cos_to_oracle"],
-                "Gain vs Plain": f"{r['preservation_gain_vs_plain']:+.4f}",
-                "MIA AUC": r["mia_auc"],
-                "Macro-AUROC": r["macro_auc"],
-            } for r in ab]), hide_index=True, width="stretch")
-            st.markdown(
-                f"- Plain's cosine in this harder regime: "
-                f"**{s_rows['finetune_retain']['expl_cos_to_oracle']}**\n"
-                f"- Every strong-λ EPU (10, 30, 100) lands **above** Plain, while "
-                f"λ = 1 does not — the **dose-response** the theory predicted.\n"
-                f"- The loss-threshold MIA is ≈ 0.50 everywhere (as it is for the "
-                f"Original — see the membership audit below) and accuracy is "
-                f"within a fraction of a point of Plain.\n")
-            st.markdown(f"> Recorded finding: *{sum_sweep['findings']['statement']}*")
-
-            section("Why the two campaigns report different numbers")
-            st.markdown(
-                "The same **Plain** baseline appears in both campaigns with "
-                "different values. That is expected, and it is worth stating "
-                "plainly before comparing anything across the two tables.")
-            import pandas as pd
-            st.dataframe(pd.DataFrame([
-                {"Plain unlearning": "Macro-AUROC",
-                 "Main run": m_rows["finetune_retain"]["macro_auc"],
-                 "λ-sweep run": s_rows["finetune_retain"]["macro_auc"]},
-                {"Plain unlearning": "Wall-clock time (s)",
-                 "Main run": m_rows["finetune_retain"]["wall_time_s"],
-                 "λ-sweep run": s_rows["finetune_retain"]["wall_time_s"]},
-                {"Plain unlearning": "Speedup vs oracle",
-                 "Main run": m_rows["finetune_retain"]["speedup_vs_oracle"],
-                 "λ-sweep run": s_rows["finetune_retain"]["speedup_vs_oracle"]},
-                {"Plain unlearning": "Expl. cosine → oracle",
-                 "Main run": m_rows["finetune_retain"]["expl_cos_to_oracle"],
-                 "λ-sweep run": s_rows["finetune_retain"]["expl_cos_to_oracle"]},
-            ]), hide_index=True, width="stretch")
-            st.markdown(
-                "**The cause is one deliberate change: the λ-sweep uses a longer, "
-                "stronger fine-tune** — 5 rounds at a constant learning rate of "
-                "1 × 10⁻⁴, against the main run's shorter, gentler schedule. Three "
-                "consequences follow, all of them arithmetic rather than surprise:\n\n"
-                "1. **Wall-time rises**, so the speedup over the oracle falls from "
-                "≈ 5× to ≈ 2×. More fine-tuning simply costs more.\n"
-                "2. **Macro-AUROC drops ≈ 1.7 points.** A more aggressive fine-tune "
-                "moves further from the converged Original, and on a reduced client "
-                "set that costs a little accuracy.\n"
-                "3. **Explanation drift increases** — which is precisely the point. "
-                "The page-03 arithmetic showed the anchor only binds at λ ≈ 27, and "
-                "a regime with more drift is what gives the anchor something to "
-                "correct. The sweep was designed to create the conditions under "
-                "which the effect is measurable.\n\n"
-                "**Comparisons are therefore always made *within* a campaign.** "
-                "Plain and every EPU variant inside the λ-sweep share identical "
-                "data, seeds, schedule and learning rate — the only difference is "
-                "the explanation term. Nothing in the verdict compares a number "
-                "from one campaign against a number from the other.")
-            _sp = m_rows["original"]["speedup_vs_oracle"]
-            st.markdown(
-                '<div class="take"><b>One number that surprises people.</b> The '
-                '<i>Original</i> model shows a speedup of '
-                f'<b>{_sp}</b> — below 1, i.e. <i>slower</i> than the oracle. That '
-                'is arithmetically correct: the Original trains on all five clients '
-                'for 30 rounds, while the oracle retrains on only the four retained '
-                'clients for the same 30 rounds. Fewer clients means less work per '
-                'round, so the oracle is the cheaper of the two full trainings. The '
-                'speedup column exists to measure the <i>unlearning</i> procedures, '
-                'and against the oracle those are 2–5× cheaper.</div>',
-                unsafe_allow_html=True)
-
-            section("Explanation fidelity measured against two references")
-            st.markdown(
-                "Explanation fidelity has **two legitimate reference points**, and "
-                "they answer different questions:\n"
-                "- **vs the Original** — *did we preserve the reasoning of the model "
-                "clinicians validated?* This is the objective EPU is built for.\n"
-                "- **vs the oracle** — *does the model reason like one that never saw "
-                "the client?* This is the definition of correct forgetting.\n\n"
-                "Act 1 and Act 2 above report the **oracle** reference. Here is the "
-                "**Original** reference — the project's stated objective — with all "
-                "four similarity metrics, computed per seed from `final_results.csv`.")
-
-            stats = per_config_stats(str(SWEEP_EXP))
-            if stats:
-                import pandas as pd
-                nice = {"original": "Original", "finetune_retain": "Plain",
-                        "oracle": "Oracle", "epu@1": "EPU λ=1", "epu@10": "EPU λ=10",
-                        "epu@30": "EPU λ=30", "epu@100": "EPU λ=100"}
-
-                def cell(cfg, m, d=4):
-                    v = stats.get(cfg, {}).get(m)
-                    return "—" if v is None else f"{v[0]:.{d}f} ± {v[1]:.{d}f}"
-
-                order = ["original", "finetune_retain", "epu@1", "epu@10",
-                         "epu@30", "epu@100", "oracle"]
-                st.dataframe(pd.DataFrame([{
-                    "Model": nice.get(c, c),
-                    "Cosine ↑": cell(c, "expl_cos_to_original"),
-                    "Pearson ↑": cell(c, "expl_pearson_to_original"),
-                    "IoU ↑": cell(c, "expl_iou_to_original"),
-                    "MSE ↓": cell(c, "expl_mse_to_original"),
-                } for c in order if c in stats]), hide_index=True, width="stretch")
-                st.caption("Explanation similarity to the **Original** model, "
-                           "λ-sweep run, mean ± std over seeds 42/43/44. ↑ higher "
-                           "is better, ↓ lower is better.")
-
-                gains = paired_gain(str(SWEEP_EXP), "expl_cos_to_original")
-                if gains:
-                    plain_sd = stats["finetune_retain"]["expl_cos_to_original"][1]
-                    st.markdown("**Paired gain over Plain, seed by seed**")
-                    rows_pg = []
-                    for c in ["epu@1", "epu@10", "epu@30", "epu@100"]:
-                        if c not in gains:
-                            continue
-                        g_mean, _g_sd, g_pos, g_per = gains[c]
-                        rows_pg.append({
-                            "Config": nice.get(c, c),
-                            "Mean gain": f"{g_mean:+.4f}",
-                            "Effect size": (f"{g_mean/plain_sd:.1f}× Plain's seed std"
-                                            if plain_sd else "—"),
-                            "Positive in every seed": "yes" if g_pos else "no",
-                            "Per-seed": ", ".join(f"{x:+.4f}" for x in g_per),
-                        })
-                    st.dataframe(pd.DataFrame(rows_pg), hide_index=True,
-                                 width="stretch")
-                    st.caption(f"Pairing by seed removes between-seed variance. "
-                               f"Plain's own across-seed std on this metric is "
-                               f"{plain_sd:.4f}.")
-
-                kpi_row([
-                    ("Plain — cosine → Original",
-                     f"{stats['finetune_retain']['expl_cos_to_original'][0]:.4f}",
-                     "explanation drift left uncorrected"),
-                    ("EPU λ=100 — cosine → Original",
-                     f"{stats['epu@100']['expl_cos_to_original'][0]:.4f}",
-                     "the largest anchor tested"),
-                    ("IoU → Original",
-                     f"{stats['finetune_retain']['expl_iou_to_original'][0]:.2f} → "
-                     f"{stats['epu@100']['expl_iou_to_original'][0]:.2f}",
-                     "Plain → EPU λ=100: the attended regions overlap far more"),
-                    ("MSE → Original",
-                     f"{stats['finetune_retain']['expl_mse_to_original'][0]:.4f} → "
-                     f"{stats['epu@100']['expl_mse_to_original'][0]:.4f}",
-                     "error against the Original's maps, ~14× smaller"),
-                ])
-
-                # The same numbers as the two tables above, drawn. Static PNGs
-                # built by demo/make_figs.py from the λ-sweep CSV — plotted, not
-                # re-measured, so the page and the report cannot drift apart.
-                c1, c2 = st.columns(2, gap="medium")
-                if (PRES_FIGS / "fig_dose_response.png").exists():
-                    c1.image(str(PRES_FIGS / "fig_dose_response.png"),
-                             width="stretch")
-                    c1.caption("Dose-response in λ — both metrics rise "
-                               "monotonically and clear Plain's ±1 s.d. band at "
-                               "every setting. λ-sweep campaign.")
-                if (PRES_FIGS / "fig_paired_gain.png").exists():
-                    c2.image(str(PRES_FIGS / "fig_paired_gain.png"),
-                             width="stretch")
-                    c2.caption("The same comparison seed by seed rather than "
-                               "averaged — every paired gain is positive and "
-                               "above Plain's own run-to-run noise.")
-
-                c3, c4 = st.columns(2, gap="medium")
-                if (PRES_FIGS / "fig_forgetting_accuracy.png").exists():
-                    c3.image(str(PRES_FIGS / "fig_forgetting_accuracy.png"),
-                             width="stretch")
-                    c3.caption("What the fidelity gain costs — the "
-                               "loss-threshold attack stays on the chance line "
-                               "(it is there for the Original too) and "
-                               "macro-AUROC is flat across the sweep. "
-                               "λ-sweep campaign.")
-                if (PRES_FIGS / "fig_cost.png").exists():
-                    c4.image(str(PRES_FIGS / "fig_cost.png"), width="stretch")
-                    c4.caption("Cost of unlearning against a full retrain. "
-                               "Main campaign — the timings come from the "
-                               "longer fine-tuning schedule, so they are not "
-                               "comparable with the sweep's.")
-
-            section("Membership audit — a stronger test of forgetting")
-            if HAVE_PAPER:
-                import pandas as pd
-                _names = {"original": "Original", "finetune_retain": "Plain",
-                          "ga_only": "Ascent only", "ga": "GA",
-                          "ga_epu@1": "GA + EPU λ=1"}
-                _order = [("-", "original"), ("A", "finetune_retain"),
-                          ("A", "epu@0.5"), ("A", "epu@1"),
-                          ("B", "finetune_retain"), ("B", "epu@1"), ("B", "epu@10"),
-                          ("B", "epu@30"), ("B", "epu@100")]
-                st.dataframe(pd.DataFrame([{
-                    "Setting": "—" if k[0] == "-" else k[0],
-                    "Model": _names.get(k[1], k[1].replace("epu@", "EPU λ=")),
-                    "Loss AUC": pm(audit[k]["loss_auc"]),
-                    "Calibrated AUC": pm(audit[k]["calibrated_auc"]),
-                    "Positive-finding AUC": pm(audit[k]["positive_auc"]),
-                    "Same-finding AUC": pm(audit[k]["within_finding_auc"]),
-                    "TPR at 5% FPR": pm(audit[k]["positive_tpr_at_5fpr"]),
-                } for k in _order if k in audit]), hide_index=True, width="stretch")
-                st.caption("Members: the forgotten client's training images; "
-                           "non-members: test images, from the first of the twelve "
-                           "NIH archives (292–1,000 members and 601–820 non-members "
-                           "per seed, no patient in both groups). The oracle is the "
-                           "reference model of the calibrated attacks. Chance: AUC "
-                           "0.5, TPR 0.05. Mean ± std over three seeds.")
-                st.markdown(
-                    "- The **loss** and plain **calibrated** attacks sit near "
-                    "chance for every model, the Original included.\n"
-                    "- The **positive-finding** attack detects the forgotten "
-                    f"client in the Original (AUC "
-                    f"{audit[('-', 'original')]['positive_auc'][0]:.3f}). After "
-                    "unlearning it is lower in all 24 comparisons, and the "
-                    "decrease excludes zero at the 95% level in 8 of them "
-                    "(patient-level bootstrap).\n"
-                    "- **EPU minus Plain** averages between −0.017 and +0.010, and "
-                    "its interval includes zero in 15 of 18 seed-level "
-                    "comparisons. At 5% false positives the paired difference "
-                    "includes zero in all 18.\n"
-                    "- **Within a single finding** the Original falls to about "
-                    "0.55 and the unlearned models to 0.51–0.53: part of the "
-                    "signal is the client's label mix.")
-            else:
-                st.info("paper/forgetting_attacks.csv not found.")
-
-            section("Second baseline — gradient ascent at the departing client")
-            if HAVE_PAPER:
-                st.markdown(
-                    "To test whether the explanation term helps beyond plain "
-                    "fine-tuning, it was added to a second unlearning method, "
-                    "after Halimi et al. (2022). Client 0 first takes projected "
-                    "**gradient-ascent** steps on its own data (24 steps inside "
-                    "an L2 ball of radius 0.5% of the weight norm around the "
-                    "Original); the remaining clients then repair the model with "
-                    "the fine-tuning of setting A, without the explanation term "
-                    "(**GA**) or with it (**GA + EPU**, λ = 1). Unlike Plain and "
-                    "EPU, this method reads the forgotten client's data.")
-                import pandas as pd
-
-                def _ga_row(label, res, akey):
-                    return {"Model": label,
-                            "Macro-AUROC": pm(res["macro_auc"]),
-                            "Cosine → Original": pm(res["expl_cos_to_original"]),
-                            "IoU → Original": pm(res["expl_iou_to_original"]),
-                            "IoU → oracle": pm(res["expl_iou_to_oracle"]),
-                            "Audit AUC": pm(audit[akey]["positive_auc"])}
-
-                _sa = per_config_stats(str(FULL_EXP))
-                _plain = dict(_sa["finetune_retain"], **stab_a["finetune_retain"])
-                _epu1 = dict(_sa["epu@1"], **stab_a["epu@1"])
-                st.dataframe(pd.DataFrame([
-                    _ga_row("Plain (setting A)", _plain, ("A", "finetune_retain")),
-                    _ga_row("EPU λ=1 (setting A)", _epu1, ("A", "epu@1")),
-                    _ga_row("Ascent only", ga_res["ga_only"], ("GA", "ga_only")),
-                    _ga_row("GA", ga_res["ga"], ("GA", "ga")),
-                    _ga_row("GA + EPU λ=1", ga_res["ga_epu@1"], ("GA", "ga_epu@1")),
-                ]), hide_index=True, width="stretch")
-                st.caption("Mean ± std over seeds 42/43/44. Audit AUC: the "
-                           "positive-finding membership attack of the table above "
-                           "(0.5 = chance). The ascent runs reused the Original and "
-                           "Oracle checkpoints, whose metrics were reproduced "
-                           "exactly, on a different host.")
-                st.markdown(
-                    "- **Ascent alone damages the model**: macro-AUROC falls to "
-                    f"{ga_res['ga_only']['macro_auc'][0]:.3f} and the audit AUC "
-                    "goes *below* chance — the forgotten images become "
-                    "recognisable by their unusually high loss.\n"
-                    "- **Repair restores utility**, and the maps end about as far "
-                    "from the Original's as after Plain fine-tuning.\n"
-                    "- **Adding the explanation term gives the same stability "
-                    "gain** as over Plain: IoU "
-                    f"{ga_res['ga']['expl_iou_to_original'][0]:.3f} → "
-                    f"{ga_res['ga_epu@1']['expl_iou_to_original'][0]:.3f}, in all "
-                    "three seeds, with utility unchanged and no gain in oracle "
-                    "fidelity.\n"
-                    "- **One result is not in EPU's favour.** After ascent, "
-                    "GA + EPU keeps slightly more of the membership trace than GA "
-                    f"({audit[('GA', 'ga_epu@1')]['positive_auc'][0]:.3f} against "
-                    f"{audit[('GA', 'ga')]['positive_auc'][0]:.3f}); the difference "
-                    "is positive in every seed and its interval excludes zero in "
-                    "two of three. An anchor to the original model works against "
-                    "an unlearning step that moves the model away from it.")
-            else:
-                st.info("paper/ga_results.csv not found.")
-
-            section("The verdict — stated the way a reviewer would accept it")
-            st.markdown(
-                "1. **On the project's stated objective — preserving the Original's "
-                "explanations — EPU is better in every seed and setting.** In "
-                "setting B the margin (+0.016 to +0.023 cosine) is 2.4–3.3× Plain's "
-                "own across-seed standard deviation and all four metrics agree "
-                "(IoU 0.60 → 0.87). In setting A, which keeps accuracy, IoU rises "
-                "from 0.70 to 0.82. Added to gradient ascent, 0.71 → 0.82. The "
-                "effect is monotonic in λ.\n"
-                "2. **It costs no accuracy relative to Plain.** Macro-AUROC is "
-                "within a fraction of a point of Plain everywhere. Setting B "
-                "itself costs about 1.7 points, for Plain and EPU alike.\n"
-                "3. **On the oracle reference, EPU ≈ Plain.** No reliable gain; "
-                "both references are shown, and we do not pick the flattering "
-                "one.\n"
-                "4. **Forgetting is partial, and equal for Plain and EPU under "
-                "fine-tuning.** The calibrated audit finds a weak trace of the "
-                "client that fine-tuning lowers but does not remove.\n"
-                "5. **After gradient ascent EPU retains slightly more of that "
-                "trace.** Stability and forgetting then have to be traded off "
-                "through λ.\n"
-                "6. **Limits.** One dataset, one backbone, five clients, one "
-                "forgotten client, three seeds; with three seeds the paired tests "
-                "are indicative only.")
-
-            note_html = (
-                '<div class="take"><b>How to interpret this result.</b><br><br>'
-                '<b>1. The effect is by construction — the experiment establishes '
-                'its price.</b> EPU\'s added loss term is the distance to the '
-                'Original\'s attention maps, so the <i>direction</i> of the gain is '
-                'by design. What was not guaranteed, and is what this study '
-                'measures, is the cost: macro-AUROC stays within a fraction of a '
-                'point of Plain, and under fine-tuning the membership audit shows '
-                'no extra trace of the client. After gradient ascent a small extra '
-                'trace does appear. The clean dose-response from λ = 1 to λ = 100 '
-                'confirms the mechanism is the loss term itself, not a seed '
-                'artefact.<br><br>'
-                '<b>2. The two references diverge — a measured finding.</b> The '
-                'oracle\'s own cosine to the Original is '
-                f'{stats["oracle"]["expl_cos_to_original"][0]:.4f}, <i>lower</i> '
-                f'than Plain\'s {stats["finetune_retain"]["expl_cos_to_original"][0]:.4f}. '
-                'A model retrained without the client attends differently from '
-                'the Original of its own accord. '
-                '"Preserve the validated reasoning" and "behave like a model that '
-                'never saw the client" are distinct objectives, and this work '
-                'quantifies the gap between them instead of assuming they coincide '
-                '— which is why both references are reported throughout.</div>'
-            ) if stats else ""
-            st.markdown(note_html, unsafe_allow_html=True)
+        kicker("Evidence · seeds 42–46 (setting A) and 42–44 (setting B) · mean ± s.d.")
+        display("Results &amp; the honest verdict: what does EPU preserve?")
+        lede("Two fine-tuning settings were run. <b>Setting A</b> (λ = 0.5 and 1, five seeds) "
+             "is mild and keeps accuracy; <b>setting B</b> (λ = 1 to 100, three seeds) "
+             "fine-tunes harder. EPU is compared with Plain fine-tuning, a gradient-ascent "
+             "baseline, and two generic anchors to the original model. Explanations are "
+             "measured with three explainers on 1,000 test images, against radiologist boxes "
+             "and with a deletion test; forgetting with a membership audit on the full image "
+             "set. These are the numbers of the paper, read from the same result files.")
+        if JD is None:
+            st.warning("Result files not found — run from the repository root.")
         else:
-            st.warning("Result summaries not found — check the experiment folders.")
+            import pandas as pd
+            RUN, SIM, LOC, DEL, MIA = JD.RUN, JD.SIM, JD.LOC, JD.DEL, JD.MIA
 
-        section("Figures written by the training run itself")
-        st.markdown(
-            "These four are the training job's own output, untouched. They all "
-            "measure explanation similarity **to the oracle** — the reference on "
-            "which EPU and Plain are statistically indistinguishable — so the "
-            "λ-ablation below looks flat *by design*, and does not contradict "
-            "the charts above. Those plot fidelity **to the Original model**, "
-            "which is the objective EPU actually optimises. Same runs, same "
-            "CSVs, two different reference models; both are reported.")
-        fig_dir = sel_exp / "figures"
-        figs = {"Explanation & forgetting — vs oracle": "fig_oracle_comparison.png",
-                "λ ablation — fidelity to the oracle": "fig_lambda_ablation.png",
-                "Forgetting ↔ explanation trade-off — vs oracle":
-                    "fig_tradeoff.png",
-                "Runtime & speedup": "fig_runtime.png"}
-        cols = st.columns(2, gap="medium")
-        shown = 0
-        for title_, fname in figs.items():
-            fp = fig_dir / fname
-            if fp.exists():
-                cols[shown % 2].image(str(fp), caption=title_, width="stretch")
-                shown += 1
-        if sel_summary:
-            with st.expander("Full comparison table — every metric, every model"):
-                import pandas as pd
-                st.dataframe(pd.DataFrame([{
-                    "Model": r["config"], "Macro-AUROC": r["macro_auc"],
-                    "Micro-AUROC": r["micro_auc"], "mAP": r["mAP"],
-                    "F1": r["macro_f1"], "Precision": r["precision"],
-                    "Recall": r["recall"], "MIA": r["mia_auc"],
-                    "Forget loss": r["forget_loss"],
-                    "Cos→oracle": r["expl_cos_to_oracle"],
-                    "Dist→oracle": r["pred_dist_to_oracle"],
-                    "Speedup": r["speedup_vs_oracle"],
-                } for r in sel_summary["tables"]["comparison"]]),
-                    hide_index=True, width="stretch")
+            def cellv(df, s_, c, col, **kw):
+                return JD.ms(df, s_, c, col, nd=3, **kw)
+
+            EPU_B = ["epu@1", "epu@10", "epu@30", "epu@100"]
+            L2 = ["anchor_l2@1e-05", "anchor_l2@0.0001", "anchor_l2@0.001"]
+            KD = ["anchor_kd@0.1", "anchor_kd@1", "anchor_kd@10"]
+            NM = {"original": "Original", "oracle": "Oracle", "finetune_retain": "Plain",
+                  "ga_only": "Ascent only", "ga": "GA", "ga_epu@1": "GA + EPU λ=1",
+                  "anchor_l2@1e-05": "L2-SP w=1e-5", "anchor_l2@0.0001": "L2-SP w=1e-4",
+                  "anchor_l2@0.001": "L2-SP w=1e-3", "anchor_kd@0.1": "Distill. w=0.1",
+                  "anchor_kd@1": "Distill. w=1", "anchor_kd@10": "Distill. w=10"}
+            for l in ("0.5", "1", "10", "30", "100"):
+                NM[f"epu@{l}"] = f"EPU λ={l}"
+            GROUPS = [("—", "-", ["original", "oracle"]),
+                      ("A (seeds 42–46)", "A", ["finetune_retain", "epu@0.5", "epu@1"]),
+                      ("B (seeds 42–44)", "B", ["finetune_retain"] + EPU_B),
+                      ("Gradient ascent (seeds 42–46)", "GA", ["ga_only", "ga", "ga_epu@1"])]
+            rA = {c: jpair(SIM, "A", c, "iou_to_original", explainer="rollout")
+                  for c in ("epu@0.5", "epu@1")}
+            rB = {c: jpair(SIM, "B", c, "iou_to_original", explainer="rollout")
+                  for c in EPU_B + L2 + KD}
+            rG = jpair(SIM, "GA", "ga_epu@1", "iou_to_original", explainer="rollout")
+
+            section("Utility and cost")
+            st.dataframe(pd.DataFrame([{
+                "Setting": g, "Model": NM[c],
+                "Macro-AUROC": cellv(RUN, s_, c, "macro_auc"),
+                "mAP": cellv(RUN, s_, c, "mAP"),
+                "Forget loss": cellv(RUN, s_, c, "forget_loss"),
+                "Dist. to Oracle": cellv(RUN, s_, c, "pred_dist_to_oracle"),
+            } for g, s_, cs in GROUPS for c in cs]), hide_index=True, width="stretch")
+            aws = [42, 43, 44]
+            hp = jv(RUN, "A", "finetune_retain", "wall_time_s", seeds=aws) / 3600
+            ho = jv(RUN, "-", "oracle", "wall_time_s", seeds=aws) / 3600
+            he = jv(RUN, "A", "epu@1", "wall_time_s", seeds=aws) / 3600
+            st.markdown(
+                f"- **Setting A keeps utility:** macro-AUROC "
+                f"{jv(RUN, 'A', 'finetune_retain', 'macro_auc'):.3f} for Plain and "
+                f"{jv(RUN, 'A', 'epu@1', 'macro_auc'):.3f} for EPU λ=1, against "
+                f"{jv(RUN, '-', 'original', 'macro_auc'):.3f} for the Original.\n"
+                f"- **Setting B costs about 1.7 points** for Plain and EPU alike "
+                f"({jv(RUN, 'B', 'finetune_retain', 'macro_auc'):.3f} vs "
+                f"{jv(RUN, '-', 'original', 'macro_auc', seeds=aws):.3f} on the same seeds). "
+                f"The stronger anchors avoid it ({jv(RUN, 'B', 'anchor_kd@10', 'macro_auc'):.3f} "
+                "for distillation at w = 10).\n"
+                f"- **Cost (AWS seeds 42–44):** Plain {hp:.2f} h and EPU {he:.2f} h against "
+                f"{ho:.2f} h for the Oracle retrain — "
+                f"{jm(RUN, 'A', 'finetune_retain', 'speedup_vs_oracle', nd=1, seeds=aws)}× and "
+                f"{jm(RUN, 'A', 'epu@1', 'speedup_vs_oracle', nd=1, seeds=aws)}× faster.")
+            st.caption("Forget loss: mean cross-entropy on the forgotten client's images. "
+                       "Dist. to Oracle: mean L2 distance between output probabilities. "
+                       "Seeds 45–46, gradient ascent and the anchors ran on Kaggle, so their "
+                       "times are not compared.")
+
+            section("Explanation stability on 1,000 test images")
+            st.dataframe(pd.DataFrame([{
+                "Setting": g, "Model": NM[c],
+                "Rollout cosine": cellv(SIM, s_, c, "cos_to_original", explainer="rollout"),
+                "Rollout IoU": cellv(SIM, s_, c, "iou_to_original", explainer="rollout"),
+                "Chefer IoU": cellv(SIM, s_, c, "iou_to_original", explainer="chefer"),
+                "Grad-CAM IoU": cellv(SIM, s_, c, "iou_to_original", explainer="gradcam"),
+                "Rollout IoU → Oracle": cellv(SIM, s_, c, "iou_to_oracle", explainer="rollout"),
+            } for g, s_, cs in GROUPS for c in cs if c != "original"]),
+                hide_index=True, width="stretch")
+            st.caption("Similarity of each model's maps to the Original's (IoU of the salient "
+                       "regions, threshold 0.5). Last column: oracle fidelity of the rollout "
+                       f"maps; the Original's own value is "
+                       f"{jv(SIM, '-', 'original', 'iou_to_oracle', explainer='rollout'):.3f}.")
+            kpi_row([
+                ("Setting A · rollout IoU",
+                 f"{jv(SIM, 'A', 'finetune_retain', 'iou_to_original', explainer='rollout'):.2f} → "
+                 f"{jv(SIM, 'A', 'epu@1', 'iou_to_original', explainer='rollout'):.2f}",
+                 f"Plain → EPU λ=1 · {pstr(rA['epu@1'])} · {rA['epu@1']['pos']}/"
+                 f"{rA['epu@1']['n']} seeds"),
+                ("Setting B · rollout IoU",
+                 f"{jv(SIM, 'B', 'finetune_retain', 'iou_to_original', explainer='rollout'):.2f} → "
+                 f"{jv(SIM, 'B', 'epu@100', 'iou_to_original', explainer='rollout'):.2f}",
+                 f"Plain → EPU λ=100 · {pstr(rB['epu@100'])} · monotonic in λ"),
+                ("Gradient ascent · rollout IoU",
+                 f"{jv(SIM, 'GA', 'ga', 'iou_to_original', explainer='rollout'):.2f} → "
+                 f"{jv(SIM, 'GA', 'ga_epu@1', 'iou_to_original', explainer='rollout'):.2f}",
+                 f"GA → GA + EPU · {pstr(rG)} · {rG['pos']}/{rG['n']} seeds"),
+            ])
+
+            section("Is it the explanation term? Anchor controls")
+            st.markdown(
+                "Plain fine-tuning plus a generic pull toward the original model — "
+                "**L2-SP** on the weights or **output distillation** — tests whether any "
+                "anchor would preserve the maps. In setting B the largest rollout gain of any "
+                f"anchor is {sgn(max(rB[c]['mean'] for c in L2 + KD))} IoU, against "
+                f"{sgn(rB['epu@1']['mean'])} to {sgn(rB['epu@100']['mean'])} for EPU: "
+                "preserving the rollout map requires constraining the map itself.")
+            st.dataframe(pd.DataFrame([{
+                "Model": NM[c],
+                "Macro-AUROC": cellv(RUN, "B", c, "macro_auc"),
+                "Rollout IoU": cellv(SIM, "B", c, "iou_to_original", explainer="rollout"),
+                "Chefer IoU": cellv(SIM, "B", c, "iou_to_original", explainer="chefer"),
+                "Grad-CAM IoU": cellv(SIM, "B", c, "iou_to_original", explainer="gradcam"),
+                "Audit AUC": cellv(MIA, "B", c, "positive_auc"),
+            } for c in ["finetune_retain"] + EPU_B + L2 + KD]), hide_index=True, width="stretch")
+            if (FIGS_PAPER / "fig_tradeoff.png").exists():
+                st.image(str(FIGS_PAPER / "fig_tradeoff.png"), width="stretch")
+                st.caption("Paired change relative to Plain in setting B (seeds 42–44): IoU "
+                           "with the Original's maps for rollout, Chefer and Grad-CAM, and the "
+                           "positive-findings audit AUC (higher = more trace of the forgotten "
+                           "client). Marker: mean; whisker: ±1 s.d.; dots: seeds.")
+
+            section("Held-out explainers: what EPU does not preserve")
+            ch, gc = (jpair(SIM, "B", "anchor_kd@10", "iou_to_original", explainer=e)
+                      for e in ("chefer", "gradcam"))
+            st.markdown(
+                "EPU optimises rollout, which ignores the class. The **Chefer** and "
+                "**Grad-CAM** maps also depend on gradients through the value and "
+                "feed-forward pathways, which EPU leaves free. Their IoU gains under EPU are "
+                f"near zero (Chefer at most {sgn(max(jpair(SIM, 'B', c, 'iou_to_original', explainer='chefer')['mean'] for c in EPU_B))}, "
+                "Grad-CAM slightly negative at every λ). Strong distillation does the "
+                f"opposite: {sgn(ch['mean'])} Chefer IoU ({pstr(ch)}) and {sgn(gc['mean'])} "
+                f"Grad-CAM IoU ({pstr(gc)}), with accuracy kept, but only "
+                f"{sgn(rB['anchor_kd@10']['mean'])} on rollout. **EPU preserves attention "
+                "fidelity, not the model's class-specific evidence.**")
+
+            section("Oracle fidelity")
+            fo = jpair(SIM, "A", "epu@1", "iou_to_oracle", explainer="rollout")
+            st.markdown(
+                "No method brings the rollout maps reliably closer to the Oracle's: the "
+                f"paired change for EPU in setting A is {sgn(fo['mean'])} ({pstr(fo)}). The "
+                "Oracle's own maps overlap the Original's with an IoU of only "
+                f"{jv(SIM, '-', 'oracle', 'iou_to_original', explainer='rollout'):.3f} — less "
+                "than Plain's — so preserving the validated explanation and matching the "
+                "oracle's are different objectives. Both are reported.")
+
+            section("Radiologist boxes and deletion faithfulness")
+            st.dataframe(pd.DataFrame([{
+                "Setting": g, "Model": NM[c],
+                "Pointing: rollout": cellv(LOC, s_, c, "pointing", explainer="rollout"),
+                "Pointing: Chefer": cellv(LOC, s_, c, "pointing", explainer="chefer"),
+                "Pointing: Grad-CAM": cellv(LOC, s_, c, "pointing", explainer="gradcam"),
+                "Deletion gap: rollout": cellv(DEL, s_, c, "deletion_gap", explainer="rollout"),
+                "Deletion gap: Chefer": cellv(DEL, s_, c, "deletion_gap", explainer="chefer"),
+            } for g, s_, cs in (("—", "-", ["original", "oracle"]),
+                                ("A (seeds 42–46)", "A", ["finetune_retain", "epu@1"]),
+                                ("B (seeds 42–44)", "B", ["finetune_retain", "epu@100",
+                                                          "anchor_l2@0.001", "anchor_kd@10"]),
+                                ("Gradient ascent", "GA", ["ga", "ga_epu@1"]))
+                for c in cs]), hide_index=True, width="stretch")
+            pa = jpair(LOC, "A", "epu@0.5", "pointing", explainer="rollout")
+            pb = jpair(LOC, "B", "epu@100", "pointing", explainer="rollout")
+            st.markdown(
+                "Unlearning moves the rollout peak out of the radiologist's box "
+                f"({jv(LOC, '-', 'original', 'pointing', explainer='rollout'):.3f} for the "
+                f"Original, {jv(LOC, 'A', 'finetune_retain', 'pointing', explainer='rollout'):.3f} "
+                f"for Plain in A, {jv(LOC, 'B', 'finetune_retain', 'pointing', explainer='rollout'):.3f} "
+                f"in B). EPU brings it back ({sgn(pa['mean'])} at λ=0.5, {pstr(pa)}; "
+                f"{sgn(pb['mean'])} at λ=100, {pstr(pb)}); distillation does not. The deletion "
+                "test shows the preserved maps are no less faithful to the model.")
+            st.caption("Pointing: share of image–finding pairs whose map maximum falls inside "
+                       "a box of that finding (boxes on validation and test images). Deletion "
+                       "gap: random-order minus map-order area under the deletion curve "
+                       "(larger = more faithful).")
+
+            section("Forgetting — membership audit on the full image set")
+            st.dataframe(pd.DataFrame([{
+                "Setting": g, "Model": NM[c],
+                "Loss": cellv(MIA, s_, c, "loss_auc"),
+                "Calibrated": cellv(MIA, s_, c, "calibrated_auc"),
+                "Positive findings": cellv(MIA, s_, c, "positive_auc"),
+                "Same finding": cellv(MIA, s_, c, "within_finding_auc"),
+                "TPR at 5% FPR": cellv(MIA, s_, c, "positive_tpr_at_5fpr"),
+            } for g, s_, cs in GROUPS for c in cs if c != "oracle"]),
+                hide_index=True, width="stretch")
+            aG = jpair(MIA, "GA", "ga_epu@1", "positive_auc")
+            aK = jpair(MIA, "B", "anchor_kd@10", "positive_auc")
+            st.markdown(
+                "- The plain **loss** attack is near chance for every model, the Original "
+                "included, so on its own it cannot show forgetting.\n"
+                f"- The Oracle-calibrated **positive-findings** audit detects the forgotten "
+                f"client in the Original (AUC {jv(MIA, '-', 'original', 'positive_auc'):.3f}). "
+                "Fine-tuning lowers it in every seed-level comparison but does not reach "
+                "chance: forgetting is partial.\n"
+                "- **EPU adds no measurable trace** after fine-tuning (paired difference from "
+                f"Plain {sgn(jpair(MIA, 'A', 'epu@1', 'positive_auc')['mean'])} in setting A).\n"
+                f"- **The anchors keep more** in all three seeds (distillation w = 10: "
+                f"{sgn(aK['mean'])}, {pstr(aK)}) — suggestive, not significant with three "
+                "seeds.\n"
+                f"- **After gradient ascent, EPU keeps a small extra trace** ({sgn(aG['mean'])}, "
+                f"{pstr(aG)}).")
+            st.caption("Members: all training images of the forgotten client; non-members: "
+                       "all test images. The calibrated attacks need the retrained Oracle, so "
+                       "they are an auditor's tool. Chance: AUC 0.5, TPR 0.05.")
+
+            section("Training and unlearning curves")
+            if (FIGS_PAPER / "fig_training5.png").exists():
+                st.image(str(FIGS_PAPER / "fig_training5.png"), width="stretch")
+                st.caption("Validation macro-AUROC. (a) From-scratch training of the Original "
+                           "and Oracle for seeds 42–46. (b) Mean over seeds during unlearning "
+                           "(setting A: 42–46; setting B: 42–44).")
+
+            section("The verdict")
+            st.markdown(
+                "1. **EPU preserves the rollout map, robustly** — in every seed of both "
+                "settings and after gradient ascent, far beyond what generic anchors achieve, "
+                "and the preserved map keeps its peak on the radiologist's box.\n"
+                "2. **It costs no accuracy and adds no membership trace relative to Plain "
+                "fine-tuning**; after gradient ascent it keeps a small extra trace.\n"
+                "3. **It does not preserve class-specific explanations** (Chefer, Grad-CAM) "
+                "or bring the maps closer to the Oracle's.\n"
+                "4. **Output distillation is the alternative for class-specific evidence**, "
+                "and it keeps accuracy, but it appears to retain more of the forgotten client.\n"
+                "5. **Explanation-preserving unlearning must state which explanation it "
+                "preserves**, and audit the forgetting that results.\n"
+                "6. **Limits:** one dataset, one backbone, five clients, one forgotten client; "
+                "five seeds for setting A, three for setting B and the anchors.")
 
         section("Why the evaluation can be trusted")
         st.markdown(
-            "- **Patient-disjoint split** — no patient appears in both train and "
-            "test, so no leakage inflates AUROC.\n"
-            "- **Identical regimes** — Plain and EPU share data, seeds, LR and "
-            "schedule; only the explanation term differs.\n"
-            "- **Three seeds, mean ± std** — one lucky seed cannot carry a claim.\n"
-            "- **Pre-registered bar** — what \"EPU wins\" would mean was fixed "
-            "*before* the sweep ran, and the verdict is judged against it.\n"
-            "- **Self-describing checkpoints** — every .pt embeds its config and seed.")
-        takeaway("Honesty is the strategy: a predicted, dose-responsive gain in "
-                 "stability, a null on oracle fidelity, partial forgetting and one "
-                 "trade-off after gradient ascent are <b>more credible</b> to any "
-                 "panel than an inflated claim — and they are what the data shows.")
+            "- **Patient-disjoint split** — no patient appears in two splits.\n"
+            "- **Controlled comparisons** — Plain, EPU and the anchors share data, seed, "
+            "start and schedule; only the added term differs, and results are paired by seed.\n"
+            "- **Held-out checks** — two explainers EPU never optimises, radiologist boxes "
+            "and a deletion test, so the result is not just the training target measured back.\n"
+            "- **Reproduced numbers** — every recomputed quantity was checked against the "
+            "value logged by the runs (438 checks, no mismatch).\n"
+            "- **Same source as the paper** — this page and the paper read the same result "
+            "files.")
+        takeaway("A predicted, robust gain on the explanation EPU targets, a clear null on "
+                 "the explanations it does not, partial forgetting and one trade-off are "
+                 "<b>more credible</b> than an inflated claim — and they are what the data "
+                 "shows.")
         nextbox()
     with side:
-        toc(["Act 1 — Setting A: no gain against the oracle, a gain against the Original",
-             "Act 2 — λ-sweep: the predicted effect appears",
-             "Why the two campaigns report different numbers",
-             "Explanation fidelity measured against two references",
-             "Membership audit — a stronger test of forgetting",
-             "Second baseline — gradient ascent at the departing client",
-             "The verdict — stated the way a reviewer would accept it",
-             "Figures written by the training run itself",
+        toc(["Utility and cost", "Explanation stability on 1,000 test images",
+             "Is it the explanation term? Anchor controls",
+             "Held-out explainers: what EPU does not preserve", "Oracle fidelity",
+             "Radiologist boxes and deletion faithfulness",
+             "Forgetting — membership audit on the full image set",
+             "Training and unlearning curves", "The verdict",
              "Why the evaluation can be trusted"])
 
 
@@ -2270,19 +2040,25 @@ elif page == "Training Setup":
             "| Oracle | full retrain from scratch on the 4 retained clients |\n"
             "| Plain | warm-start fine-tune on retained clients |\n"
             "| EPU | identical fine-tune + λ·L_exp |\n"
-            "| Fine-tune rounds | 5 |\n"
-            "| Fine-tune LR | 1 × 10⁻⁴, constant (identical for Plain and EPU) |\n"
-            "| λ — main run | 0.5, 1.0 |\n"
-            "| λ — sweep | 1, 10, 30, 100 |")
+            "| Setting A | 2 rounds, constant LR 2 × 10⁻⁵, λ ∈ {0.5, 1}; seeds 42–46 |\n"
+            "| Setting B | 5 rounds, constant LR 1 × 10⁻⁴, λ ∈ {1, 10, 30, 100}; seeds 42–44 |\n"
+            "| Gradient ascent | 24 projected ascent steps (radius 0.5% of ‖θ_o‖), then the "
+            "setting-A repair with or without EPU; seeds 42–46 |\n"
+            "| Anchor controls | setting B; L2-SP w ∈ {10⁻⁵, 10⁻⁴, 10⁻³}, output "
+            "distillation w ∈ {0.1, 1, 10}; seeds 42–44 |")
 
         section("Explanation measurement")
         st.markdown(
             "| Setting | Value |\n|---|---|\n"
-            "| Method | attention rollout (head-average, +identity, row-normalised) |\n"
+            "| Explainers | attention rollout (optimised by EPU); Chefer relevance and "
+            "Grad-CAM (held out) |\n"
             "| Fused attention | disabled, so per-layer attention is capturable |\n"
-            "| Probe images | 96, fixed across all models and seeds |\n"
+            "| Probe images | first 1,000 test images, the same for every model |\n"
             "| Map normalisation | min–max to [0, 1] |\n"
-            "| Metrics | cosine, Pearson, IoU (threshold 0.5), MSE |\n"
+            "| Metrics | cosine and IoU of salient regions (threshold 0.5) |\n"
+            "| Localisation | NIH radiologist boxes on validation and test images; "
+            "pointing game |\n"
+            "| Faithfulness | deletion test on 200 images |\n"
             "| References | vs the **Original** (preservation) and vs the "
             "**oracle** (correct forgetting) |")
 
@@ -2339,9 +2115,11 @@ elif page == "Training Setup":
         st.markdown(
             "1. Fetch NIH ChestX-ray14 and place it under `data/nih/`.\n"
             "2. Check out the commit shown above.\n"
-            "3. Run `python scripts/run_final.py` — it executes all three seeds, "
-            "both unlearning procedures and the full evaluation, writing the same "
-            "CSV/JSON/figures this site reads.\n"
+            "3. Run `python scripts/run_final.py` for seeds 42–44, "
+            "`scripts/run_seed.py` for seeds 45–46, `scripts/run_ga.py` for the "
+            "gradient-ascent baseline and `scripts/run_anchor.py` for the anchor "
+            "controls; `paper/compute_journal_analyses.py` then produces the "
+            "explainer, box, deletion and membership-audit results this site reads.\n"
             "4. Every checkpoint embeds its own config and seed, so any single "
             "model can be rebuilt and re-scored without the YAML files.")
         takeaway("Nothing here is a rounded-off recollection: the tables are the "
@@ -2444,7 +2222,7 @@ elif page == "Related Work & Gap":
             "Oracle-calibrated membership audit with patient-level bootstrap "
             "intervals |\n"
             "| Reference standard | Often absent | Retrain-from-scratch oracle |\n"
-            "| Reproducibility | Frequently single-run | 3 seeds, fixed regime, "
+            "| Reproducibility | Frequently single-run | up to 5 seeds, fixed regime, "
             "full artefact logging |")
         takeaway("The unoccupied position is the intersection: <b>client-level "
                  "federated unlearning + an explicit attention-fidelity objective + "
@@ -2495,16 +2273,14 @@ elif page == "Scope & Design Decisions":
             "infrastructure noise — stragglers and dropped connections would "
             "confound the measurement without testing the contribution.")
 
-        section("Three seeds, reported as mean ± std")
+        section("Five seeds for the main setting")
         st.markdown(
-            "**Decision.** The full pipeline — original, oracle, both unlearning "
-            "procedures, complete evaluation — repeated under seeds 42, 43 and 44.\n\n"
-            "**Why.** Three independent repetitions are what allow every number to "
-            "be reported with a standard deviation and every comparison to be "
-            "**paired by seed**, which is how the explanation result is shown to "
-            "hold in each run individually rather than only on average. Each seed "
-            "costs roughly 10 GPU-hours, so this is the design that buys real "
-            "statistical statements within the compute available.")
+            "**Decision.** Setting A and the gradient-ascent baseline were repeated "
+            "under seeds 42–46; setting B and the anchor controls under 42–44.\n\n"
+            "**Why.** Repetitions allow every number to carry a standard deviation and "
+            "every comparison to be **paired by seed**. Five seeds give the main result "
+            "a meaningful paired test; the strong setting and the controls are more "
+            "expensive and have three, which the paper states as a limitation.")
 
         section("Attention rollout as the explanation operator")
         st.markdown(
@@ -2513,10 +2289,9 @@ elif page == "Scope & Design Decisions":
             "**Why.** It is model-intrinsic to the Vision Transformer, "
             "class-agnostic (which suits multi-label chest X-rays), and — "
             "decisively — differentiable, so it can live inside the training loss. "
-            "Using the same operator on both sides keeps every comparison "
-            "like-for-like. Robustness is covered by reporting four independent "
-            "similarity metrics (cosine, Pearson, IoU, MSE) rather than relying on "
-            "any single one.")
+            "Because measuring with the optimised map alone would partly measure the "
+            "training target, two class-specific explainers EPU never sees are also "
+            "reported, together with radiologist boxes and a deletion test.")
 
         section("Reporting both reference points")
         st.markdown(
@@ -2528,15 +2303,16 @@ elif page == "Scope & Design Decisions":
             "on which EPU shows no advantage, is what makes the result on the "
             "stated objective credible rather than selected.")
 
-        section("A second unlearning baseline")
+        section("A second baseline and two anchor controls")
         st.markdown(
-            "**Decision.** The explanation term was also added to gradient ascent "
-            "at the departing client, a published client-unlearning method, in "
-            "setting A.\n\n"
-            "**Why.** A gain shown only over plain fine-tuning could be a property "
-            "of that one procedure. The same gain in stability appears after "
-            "gradient ascent — and so does a small cost in the membership audit, "
-            "which is reported with it.")
+            "**Decision.** The explanation term was also added to gradient ascent at the "
+            "departing client, and EPU was compared with two generic anchors to the "
+            "original model (L2-SP and output distillation).\n\n"
+            "**Why.** The baseline shows the gain is not a property of one procedure; "
+            "the anchors show it comes from the explanation term rather than from any "
+            "pull toward the original model. Both also exposed costs — a small extra "
+            "membership trace after ascent, and a larger one for the anchors — which "
+            "are reported.")
 
         section("Project maturity")
         kpi_row([
@@ -2561,9 +2337,9 @@ elif page == "Scope & Design Decisions":
         nextbox()
     with side:
         toc(["The controlled-comparison design", "Five clients, Dirichlet α = 0.5",
-             "Three seeds, reported as mean ± std",
+             "Five seeds for the main setting",
              "Attention rollout as the explanation operator",
-             "Reporting both reference points", "A second unlearning baseline",
+             "Reporting both reference points", "A second baseline and two anchor controls",
              "Project maturity"])
 
 
@@ -2613,6 +2389,22 @@ elif page == "References":
             "E. Tjoa and C. Guan, “A Survey on Explainable Artificial Intelligence "
             "(XAI): Toward Medical XAI,” <i>IEEE Transactions on Neural Networks "
             "and Learning Systems</i>, 2021.",
+            "A. Halimi, S. Kadhe, A. Rawat, and N. Baracaldo, “Federated Unlearning: "
+            "How to Efficiently Erase a Client in FL?” arXiv:2207.05521, 2022.",
+            "L. Watson, C. Guo, G. Cormode, and A. Sablayrolles, “On the Importance of "
+            "Difficulty Calibration in Membership Inference Attacks,” in <i>Proc. "
+            "ICLR</i>, 2022.",
+            "H. Chefer, S. Gur, and L. Wolf, “Generic Attention-Model Explainability "
+            "for Interpreting Bi-Modal and Encoder-Decoder Transformers,” in <i>Proc. "
+            "IEEE/CVF ICCV</i>, 2021.",
+            "X. Li, Y. Grandvalet, and F. Davoine, “Explicit Inductive Bias for "
+            "Transfer Learning with Convolutional Networks,” in <i>Proc. ICML</i>, 2018.",
+            "G. Hinton, O. Vinyals, and J. Dean, “Distilling the Knowledge in a Neural "
+            "Network,” arXiv:1503.02531, 2015.",
+            "J. Zhang, Z. Lin, J. Brandt, X. Shen, and S. Sclaroff, “Top-Down Neural "
+            "Attention by Excitation Backprop,” in <i>Proc. ECCV</i>, 2016.",
+            "V. Petsiuk, A. Das, and K. Saenko, “RISE: Randomized Input Sampling for "
+            "Explanation of Black-Box Models,” in <i>Proc. BMVC</i>, 2018.",
         ]
         st.markdown(
             "<ol style='padding-left:1.2rem'>" +
@@ -2638,5 +2430,5 @@ elif page == "References":
 
 st.markdown(
     f'<div class="site-foot">{PROJECT_TITLE} · DeiT-Small · '
-    'NIH ChestX-ray14 · 3 seeds · oracle-benchmarked · research prototype (TRL 4) · '
+    'NIH ChestX-ray14 · seeds 42–46 · oracle-benchmarked · research prototype (TRL 4) · '
     'all computation local, CPU-only.</div>', unsafe_allow_html=True)

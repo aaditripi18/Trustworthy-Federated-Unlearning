@@ -28,7 +28,7 @@ pip install -r demo/requirements-demo.txt
 streamlit run demo/streamlit_app.py
 ```
 
-Your browser opens at `http://localhost:8501`. Everything runs on **CPU** —
+Your browser opens at `http://localhost:8501`. The app is configured to run on this machine only (it listens on `localhost`, and the Deploy button is hidden); it is not deployed online. Everything runs on **CPU** —
 loading a checkpoint and scoring one image takes a couple of seconds.
 
 ## What it expects on disk (defaults, all editable in the sidebar)
