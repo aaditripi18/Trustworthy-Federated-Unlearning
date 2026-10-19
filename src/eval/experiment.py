@@ -50,8 +50,8 @@ def run_single(base_cfg: dict, seed: int, lambdas: list[float], logger=None,
                nothing, so training, evaluation, and all outputs are unchanged.
                No-op when None.
     extra    : optional list of additional unlearning runs, each a dict
-               {"label", "method", "rounds", "lambda"} (e.g. the gradient-ascent
-               baseline "pga"). They are evaluated with exactly the same code as
+               {"label", "method", "rounds", "lambda"[, "anchor_weight"]} (e.g. the
+               gradient-ascent baseline "pga", the anchor controls "anchor_l2"/"anchor_kd"). They are evaluated with exactly the same code as
                Plain / EPU and reported under config == label.
     standard : when False, Plain and EPU are not re-run (their results already
                exist); only Original, Oracle and the ``extra`` runs are evaluated.
@@ -262,6 +262,8 @@ def run_single(base_cfg: dict, seed: int, lambdas: list[float], logger=None,
         saved = (cfg["unlearn"].get("explanation_lambda"), cfg["unlearn"].get("finetune_rounds"))
         cfg["unlearn"]["explanation_lambda"] = spec.get("lambda", 0.0)
         cfg["unlearn"]["finetune_rounds"] = spec["rounds"]
+        if "anchor_weight" in spec:                          # anchor baselines only
+            cfg["unlearn"]["anchor_weight"] = spec["anchor_weight"]
         x_cb, x_st = make_cb(spec["label"], spec["rounds"], track_best=False)
         x_out = get_method(spec["method"])(cfg, forget, orig_params, logger=logger, dm=dm,
                                            pos_weight=pos_weight, lr_schedule=ft_sched,

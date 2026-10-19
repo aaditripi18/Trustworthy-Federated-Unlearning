@@ -77,7 +77,7 @@ def main():
     txt(ax, 441, 40, "(b) Unlearning after the erasure request of client $u$", fs=FS_P,
         ha="left", fontweight="bold")
     txt(ax, 1368, 40, "(c) Evaluation", fs=FS_P, ha="left", fontweight="bold")
-    txt(ax, 1670, 68, "on the held-out test split", fs=FS_S, style="italic")
+    txt(ax, 1670, 68, "on held-out images", fs=FS_S, style="italic")
 
     # ------------------------------------------------------------------ (a)
     box(ax, 33, 92, 372, 204, "NIH ChestX-ray14", ["112,120 radiographs", "14 findings"])
@@ -87,7 +87,10 @@ def main():
     for i, (a, b) in enumerate(((48, 83), (93, 156), (166, 214), (224, 304), (314, 357))):
         ax.add_patch(Rectangle((a, 548), b - a, 42, fc=GREY_FILL if i == 0 else "#ffffff",
                                ec=INK, lw=0.6, zorder=4))
-    txt(ax, 65.5, 568, "$u$")
+    # one box per client; widths suggest the unequal client sizes; u (grey) is forgotten
+    for (a, b), lab in zip(((48, 83), (93, 156), (166, 214), (224, 304), (314, 357)),
+                           ("$u$", "1", "2", "3", "4")):
+        txt(ax, (a + b) / 2, 568, lab)
     box(ax, 33, 656, 372, 869, "FedAvg training",
         ["DeiT-Small, ImageNet init.", "2 local epochs, weighted BCE", "warm-up + cosine LR",
          "early stopping on validation"])
@@ -111,7 +114,7 @@ def main():
     box(ax, 631, 393, 855, 511, r"Frozen $\theta_o$", ["(no gradient)"], fc=GREY_FILL)
     box(ax, 893, 393, 1073, 511, None, ["Rollout map", r"$M_{\theta_o}(x)$"],
         fc=BLUE_FILL, ec=BLUE)
-    box(ax, 631, 612, 855, 729, r"Trainable $\theta$", [r"(initialised at $\theta_o$)"])
+    box(ax, 631, 612, 855, 729, r"Trainable $\theta$", [r"(initialized at $\theta_o$)"])
     box(ax, 893, 612, 1073, 729, None, ["Rollout map", r"$M_{\theta}(x)$"],
         fc=BLUE_FILL, ec=BLUE)
     ax.add_patch(Rectangle((1106, 393), 168, 336, fc=BLUE_FILL, ec=BLUE, lw=0.7, zorder=3))
@@ -149,21 +152,25 @@ def main():
 
     # ------------------------------------------------------------------ (c)
     box(ax, 1380, 126, 1581, 1154)
-    rows(ax, 1480.5, 559, [("Models", True), ("compared", True), ("", False),
+    rows(ax, 1480.5, 425, [("Models", True), ("compared", True), ("", False),
                            (r"Original $\theta_o$", False), (r"Oracle $\theta^*$", False),
-                           (r"Plain ($\lambda$ = 0)", False), (r"EPU ($\lambda$ > 0)", False)])
+                           (r"Plain ($\lambda$ = 0)", False), (r"EPU ($\lambda$ > 0)", False),
+                           ("", False), ("Baseline", True), ("GA, GA+EPU", False),
+                           ("", False), ("Controls", True), ("L2-SP,", False),
+                           ("distillation", False)])
     ax.add_patch(Rectangle((1637, 126), 333, 1028, fc="none", ec=PANEL, lw=0.6, zorder=1))
     arrow(ax, [(1581, 640), (1637, 640)])
     box(ax, 1654, 159, 1953, 377, "Utility", ["macro-AUROC, mAP,", "precision, recall, F1"])
     box(ax, 1654, 405, 1953, 623, "Forgetting",
-        ["membership-inference", "AUC, forget loss,", "distance to oracle"])
+        ["loss-threshold MIA,", "Oracle-calibrated audit", "on the full image set"])
     box(ax, 1654, 651, 1953, 869, "Explanation",
-        ["cosine, Pearson,", r"MSE, IoU vs. $\theta_o$", r"(stability) and $\theta^*$",
-         "(oracle fidelity)"])
-    box(ax, 1654, 897, 1953, 1114, "Efficiency", ["wall-clock time,", "speed-up vs. oracle"])
+        ["rollout, Chefer, Grad-CAM:", r"IoU vs. $\theta_o$ and $\theta^*$;",
+         "radiologist boxes;", "deletion test"])
+    box(ax, 1654, 897, 1953, 1114, "Efficiency", ["wall-clock time,", "speed-up vs. Oracle"])
 
-    txt(ax, 1000, 1274, "Three seeds (42, 43, 44): data split, client partition and training are "
-        "repeated for every seed.   Single NVIDIA Tesla T4; PyTorch and timm.", style="italic")
+    txt(ax, 1000, 1274, "Seeds 42–46 (setting A, gradient ascent) and 42–44 (setting B, anchor "
+        "controls): split, partition and training repeated per seed.   NVIDIA Tesla T4; PyTorch "
+        "and timm.", style="italic")
 
     fig.savefig(OUT / "fig_overview.png")
     plt.close(fig)

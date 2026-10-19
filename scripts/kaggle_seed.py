@@ -31,6 +31,9 @@ NAME = "new_seeds"
 
 def run_pair(repo: Path, jobs: list[tuple[str, dict]]) -> int:
     """Start one process per GPU and wait for all of them."""
+    import torch
+    if torch.cuda.device_count() < len(jobs):        # a missing GPU would silently train on CPU
+        sys.exit(f"need {len(jobs)} GPUs, found {torch.cuda.device_count()}; choose GPU T4 x2")
     procs = []
     for gpu, (script, extra_env) in enumerate(jobs):
         env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu), **extra_env)

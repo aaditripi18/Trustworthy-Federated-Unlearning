@@ -1,0 +1,79 @@
+seed,setting,config,quantity,logged,recomputed,ok
+42,-,original,rollout cos to original (96 probes),0.9999999994438336,1.0000000031044085,True
+42,-,original,rollout iou to original (96 probes),1.0,1.0,True
+42,-,original,rollout cos to oracle (96 probes),0.9545562637260684,0.9545562596370777,True
+42,-,original,rollout iou to oracle (96 probes),0.4936806419725848,0.4936806419725848,True
+42,-,oracle,rollout cos to original (96 probes),0.9545562633111644,0.9545562596370777,True
+42,-,oracle,rollout iou to original (96 probes),0.4936806419725848,0.4936806419725848,True
+42,-,oracle,rollout cos to oracle (96 probes),1.0,0.9999999975164732,True
+42,-,oracle,rollout iou to oracle (96 probes),1.0,1.0,True
+42,B,finetune_retain,rollout cos to original (96 probes),0.977993169579614,0.9779931555191675,True
+42,B,finetune_retain,rollout iou to original (96 probes),0.6053872630565078,0.6053872630565078,True
+42,B,finetune_retain,rollout cos to oracle (96 probes),0.9532465123206088,0.953246516486009,True
+42,B,finetune_retain,rollout iou to oracle (96 probes),0.4790754634286978,0.4790754634286978,True
+42,B,epu@1,rollout cos to original (96 probes),0.992826169100018,0.9928261743237575,True
+42,B,epu@1,rollout iou to original (96 probes),0.7113260782040123,0.7113260782040123,True
+42,B,epu@1,rollout cos to oracle (96 probes),0.9538973319479922,0.9538973402231932,True
+42,B,epu@1,rollout iou to oracle (96 probes),0.5026124011931592,0.5026124011931592,True
+42,B,epu@10,rollout cos to original (96 probes),0.9961428045404804,0.9961428040017685,True
+42,B,epu@10,rollout iou to original (96 probes),0.7744144410319809,0.7744144410319809,True
+42,B,epu@10,rollout cos to oracle (96 probes),0.9554781946164164,0.9554782087604204,True
+42,B,epu@10,rollout iou to oracle (96 probes),0.5029285801798102,0.5029285801798102,True
+42,B,epu@30,rollout cos to original (96 probes),0.9977916255135169,0.9977916094164053,True
+42,B,epu@30,rollout iou to original (96 probes),0.8111996243042133,0.8111996243042133,True
+42,B,epu@30,rollout cos to oracle (96 probes),0.9537772951643438,0.9537772939850887,True
+42,B,epu@30,rollout iou to oracle (96 probes),0.5030402487562661,0.5030402487562661,True
+42,B,epu@100,rollout cos to original (96 probes),0.9988858412654296,0.9988858494907618,True
+42,B,epu@100,rollout iou to original (96 probes),0.8525110963084916,0.8525110963084916,True
+42,B,epu@100,rollout cos to oracle (96 probes),0.9539092119542592,0.9539092108607292,True
+42,B,epu@100,rollout iou to oracle (96 probes),0.5147366101466128,0.5147366101466128,True
+42,B,anchor_l2@1e-05,rollout cos to original (96 probes),0.9770917650154182,0.9770917637894551,True
+42,B,anchor_l2@1e-05,rollout iou to original (96 probes),0.5915942584910142,0.5915942584910142,True
+42,B,anchor_l2@1e-05,rollout cos to oracle (96 probes),0.9521737225697898,0.9521737272540728,True
+42,B,anchor_l2@1e-05,rollout iou to oracle (96 probes),0.4697160151837267,0.46971601518372674,True
+42,B,anchor_l2@0.0001,rollout cos to original (96 probes),0.9746323404219664,0.9746323407938083,True
+42,B,anchor_l2@0.0001,rollout iou to original (96 probes),0.5836865177136275,0.5836865177136275,True
+42,B,anchor_l2@0.0001,rollout cos to oracle (96 probes),0.9510477834731672,0.9510477837175131,True
+42,B,anchor_l2@0.0001,rollout iou to oracle (96 probes),0.4872706403019173,0.4872706403019173,True
+42,B,anchor_l2@0.001,rollout cos to original (96 probes),0.9853394558451734,0.9853394466141859,True
+42,B,anchor_l2@0.001,rollout iou to original (96 probes),0.6441904512969586,0.6441904512969586,True
+42,B,anchor_l2@0.001,rollout cos to oracle (96 probes),0.958722614793169,0.9587226050595442,True
+42,B,anchor_l2@0.001,rollout iou to oracle (96 probes),0.500238208605646,0.500238208605646,True
+42,B,anchor_kd@0.1,rollout cos to original (96 probes),0.980239595988153,0.9802395906299353,True
+42,B,anchor_kd@0.1,rollout iou to original (96 probes),0.6228697875576005,0.6228697875576005,True
+42,B,anchor_kd@0.1,rollout cos to oracle (96 probes),0.9530029620867276,0.9530029613524675,True
+42,B,anchor_kd@0.1,rollout iou to oracle (96 probes),0.4790957446215595,0.47909574462155957,True
+42,B,anchor_kd@1,rollout cos to original (96 probes),0.9826825982764236,0.9826826018591722,True
+42,B,anchor_kd@1,rollout iou to original (96 probes),0.6194764630026981,0.6194764630026981,True
+42,B,anchor_kd@1,rollout cos to oracle (96 probes),0.9494454440972352,0.949445445711414,True
+42,B,anchor_kd@1,rollout iou to oracle (96 probes),0.4799050681860735,0.47990506818607354,True
+42,B,anchor_kd@10,rollout cos to original (96 probes),0.9912915671647688,0.9912915540238222,True
+42,B,anchor_kd@10,rollout iou to original (96 probes),0.6948883503087352,0.6948883503087352,True
+42,B,anchor_kd@10,rollout cos to oracle (96 probes),0.9426352276268632,0.9426352164397637,True
+42,B,anchor_kd@10,rollout iou to oracle (96 probes),0.4619202101267629,0.46192021012676293,True
+42,-,original,macro_auc,0.8059496742858422,0.8059496705269986,True
+42,-,original,loss MIA AUC,0.5398298490230465,0.5398298304862525,True
+42,-,oracle,macro_auc,0.8021134889907293,0.8021134471239552,True
+42,-,oracle,loss MIA AUC,0.5261770171799225,0.5261770477111126,True
+42,B,finetune_retain,macro_auc,0.7890627746736463,0.7890627313926873,True
+42,B,finetune_retain,loss MIA AUC,0.5431144271715206,0.5431143868267335,True
+42,B,epu@1,macro_auc,0.7889873782109066,0.7889873323151446,True
+42,B,epu@1,loss MIA AUC,0.5447458776732538,0.5447458754924545,True
+42,B,epu@10,macro_auc,0.7863743506191192,0.7863743395589652,True
+42,B,epu@10,loss MIA AUC,0.5453311300572654,0.5453311104300718,True
+42,B,epu@30,macro_auc,0.7905216509468265,0.7905216530825798,True
+42,B,epu@30,loss MIA AUC,0.544266300280754,0.544266315546349,True
+42,B,epu@100,macro_auc,0.7912543112690045,0.7912544968644113,True
+42,B,epu@100,loss MIA AUC,0.5458133102337257,0.5458133047817274,True
+42,B,anchor_l2@1e-05,macro_auc,0.788930917075397,0.7889308778637396,True
+42,B,anchor_l2@1e-05,loss MIA AUC,0.5434171199330791,0.5434171602778661,True
+42,B,anchor_l2@0.0001,macro_auc,0.7933884594577496,0.7933885744075501,True
+42,B,anchor_l2@0.0001,loss MIA AUC,0.5418598340538221,0.5418598449578187,True
+42,B,anchor_l2@0.001,macro_auc,0.7985728542825231,0.7985728670929942,True
+42,B,anchor_l2@0.001,loss MIA AUC,0.5448683230113559,0.5448683404577502,True
+42,B,anchor_kd@0.1,macro_auc,0.7922555792531372,0.7922556176964727,True
+42,B,anchor_kd@0.1,loss MIA AUC,0.5427038895231502,0.5427038906135497,True
+42,B,anchor_kd@1,macro_auc,0.8062852401098587,0.8062851939649135,True
+42,B,anchor_kd@1,loss MIA AUC,0.5390750416745294,0.5390750362225312,True
+42,B,anchor_kd@10,macro_auc,0.8100231410421275,0.810023180382293,True
+42,B,anchor_kd@10,loss MIA AUC,0.5375492356331177,0.5375492269099206,True
