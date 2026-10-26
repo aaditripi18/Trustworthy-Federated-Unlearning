@@ -54,3 +54,11 @@ paper/JBHI_8page/
 paper/original/
 paper/EPU_*
 paper/*.pdf
+# paper text builders and planning notes (contain the manuscript)
+paper/build_journal.py
+paper/build_paper.py
+paper/ieee_docx.py
+paper/to_pdf*.ps1
+paper/forgetting_cache/
+paper/*.log
+docs/PUBLISHED_WORK_COMPARISON_PLAN.md
