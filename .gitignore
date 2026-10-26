@@ -32,3 +32,25 @@ __pycache__/
 # bundle uploaded to Kaggle (code + checkpoints); regenerate, do not track
 kaggle_upload/
 .claude/
+
+# reports, review material, paper drafts and internal notes: never on GitHub
+*.docx
+*.pptx
+report/
+CN_Report_*.docx
+HANDOFF.md
+PROJECT_BRIEFING.md
+REVIEW2_STUDY_GUIDE.md
+METRICS_AND_TERMS_EXPLAINED.md
+review3_ppt/
+tfu_handover/
+setting_b_collaboration/*
+!setting_b_collaboration/scripts/
+!setting_b_collaboration/REPRODUCIBILITY.md
+!setting_b_collaboration/RESULTS_SCHEMA.md
+paper/revision_v2/
+paper/IEEE_Access_*/
+paper/JBHI_8page/
+paper/original/
+paper/EPU_*
+paper/*.pdf
