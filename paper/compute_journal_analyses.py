@@ -84,6 +84,11 @@ MODELS = [
     ("GA", "ga_only", None, ["ga_only.pt"]),
     ("GA", "ga", None, ["ga.pt"]),
     ("GA", "ga_epu@1", None, ["ga_epu@1.pt"]),
+    # gradient ascent in setting B (setting_b_collaboration/scripts/kaggle_ga_b.py writes
+    # .../setting_B/seed_<s>/*.pt); the setting-A GA entries above skip setting_B folders
+    ("GB", "ga_only", ["setting_B"], ["ga_only.pt"]),
+    ("GB", "ga", ["setting_B"], ["ga.pt"]),
+    ("GB", "ga_epu@100", ["setting_B"], ["ga_epu@100.pt"]),
 ]
 PAIR_BASE = {"epu": "finetune_retain", "ga_epu": "ga", "anchor_l2": "finetune_retain",
              "anchor_kd": "finetune_retain"}
@@ -118,6 +123,8 @@ def find_models(roots, seed, log, keep=None):
                     (not base_model and pp.parent.name != f"seed_{seed}"):
                 continue
             if folders is None:
+                if setting == "GA" and "setting_B" in pp.parts[-4:-1]:
+                    continue                          # GA in setting B: listed as "GB"
                 if cfgname in ("original", "oracle"):
                     ck = torch.load(p, map_location="cpu", weights_only=False)
                     if int(ck["seed"]) != seed:
@@ -324,12 +331,15 @@ def logged_reference(paths):
             s = "-" if r.config in ("original", "oracle") else "A"
             put(r.seed, s, r.config, expl_cos_to_original=r.expl_cos_to_original,
                 expl_iou_to_original=r.expl_iou_to_original)
-    for f in files("GA") + files("GA_extra"):
-        for r in pd.read_csv(f).itertuples():
-            if r.config.startswith("ga"):
-                put(r.seed, "GA", r.config, **{k: getattr(r, k) for k in (
-                    "macro_auc", "mia_auc", "expl_cos_to_oracle", "expl_iou_to_oracle",
-                    "expl_cos_to_original", "expl_iou_to_original")})
+    for key, ga_setting in (("GA", "GA"), ("GA_extra", "GA"), ("GB", "GB")):
+        for f in files(key):
+            for r in pd.read_csv(f).itertuples():
+                # ga_results.csv rows carry the repair setting; A-only files are unaffected
+                st = getattr(r, "setting", "A")
+                if r.config.startswith("ga") and st == ("B" if ga_setting == "GB" else "A"):
+                    put(r.seed, ga_setting, r.config, **{k: getattr(r, k) for k in (
+                        "macro_auc", "mia_auc", "expl_cos_to_oracle", "expl_iou_to_oracle",
+                        "expl_cos_to_original", "expl_iou_to_original")})
     return ref
 
 

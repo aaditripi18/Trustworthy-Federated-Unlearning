@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 INPUT = Path(os.environ.get("KAGGLE_INPUT_DIR", "/kaggle/input"))
@@ -42,6 +43,160 @@ def find_one(pattern: str) -> Path:
     if not hits:
         sys.exit(f"not found under /kaggle/input: {pattern}")
     return Path(hits[0])
+
+
+SETUP_DONE = False
+
+
+def start_deadlines() -> None:
+    """Ends the session if setup (code copy, image copy, checks) takes longer than
+    TFU_SETUP_MAX_MIN minutes (default 45), or the whole session longer than
+    TFU_SESSION_MAX_H hours (default 11.5, below Kaggle's 12 h limit). Covers the steps the
+    Guard does not watch; exiting the script ends the Kaggle session and its jobs."""
+    import threading
+    t0 = time.time()
+    setup_s = 60 * float(os.environ.get("TFU_SETUP_MAX_MIN", "45"))
+    session_s = 3600 * float(os.environ.get("TFU_SESSION_MAX_H", "11.5"))
+
+    def watch():
+        while True:
+            time.sleep(30)
+            el = time.time() - t0
+            msg = None
+            if not SETUP_DONE and el > setup_s:
+                msg = f"setup not finished after {setup_s / 60:.0f} min"
+            elif el > session_s:
+                msg = f"session longer than {session_s / 3600:.1f} h"
+            if msg:
+                print(f"DEADLINE: {msg}; ending the session. SESSION FAILED (deadline)", flush=True)
+                os._exit(4)
+    threading.Thread(target=watch, daemon=True).start()
+
+
+class Guard:
+    """Stops a Kaggle session early instead of letting it burn GPU quota.
+
+    Every job runs through run(): its output is passed on to the notebook log and parsed.
+    The session is stopped (all running jobs killed, queued jobs skipped) when
+      * a training job is slower than TFU_MAX_S_PER_BATCH seconds per batch (default 3;
+        Plain/EPU/anchors run at 0.35-0.6 s per batch on a T4 once the images are local),
+        judged between logged batches of one client epoch, ignoring the first interval;
+      * a job prints nothing for TFU_STALL_MIN minutes (default 60);
+      * TFU_PILOT_MIN is set and that many minutes have passed (pilot session: measures the
+        speed, then stops; its outputs are never used).
+    Changes no training code, data, order or setting: it only watches and stops."""
+
+    BATCH = re.compile(r"round (\d+)/\d+ \| client (\d+)[^|]*\| epoch (\d+)/\d+ \| batch (\d+)/")
+
+    def __init__(self):
+        import threading
+        self.max_s = float(os.environ.get("TFU_MAX_S_PER_BATCH", "3"))
+        self.stall_s = 60 * float(os.environ.get("TFU_STALL_MIN", "60"))
+        self.pilot_s = 60 * float(os.environ.get("TFU_PILOT_MIN", "0"))
+        self.t0 = time.time()
+        self.reason = None
+        self.jobs = {}
+        self.lock = threading.Lock()
+        self.done = False
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def stop(self, reason: str) -> None:
+        with self.lock:
+            if self.reason is None:
+                self.reason = reason
+                print(f"GUARD: stopping the session: {reason}", flush=True)
+            for js in self.jobs.values():
+                if js["proc"].poll() is None:
+                    js["proc"].kill()
+
+    def _watch(self) -> None:
+        while not self.done:
+            time.sleep(30)
+            now_ = time.time()
+            if self.pilot_s and now_ - self.t0 > self.pilot_s:
+                self.stop(f"pilot time of {self.pilot_s / 60:.0f} min reached")
+            for name, js in list(self.jobs.items()):
+                if js["proc"].poll() is None and now_ - js["last"] > self.stall_s:
+                    self.stop(f"{name} printed nothing for {self.stall_s / 60:.0f} min")
+
+    def run(self, name: str, cmd: list, cwd, env) -> dict:
+        """Run one job under the guard; returns exit code and measured seconds per batch."""
+        if self.reason:
+            print(f"job {name} skipped: {self.reason}", flush=True)
+            return {"exit_code": 3, "skipped": self.reason}
+        env = dict(env, PYTHONUNBUFFERED="1")
+        p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                             errors="replace", bufsize=1)
+        js = {"proc": p, "last": time.time(), "rates": [], "prev": None}
+        with self.lock:
+            self.jobs[name] = js
+        for line in p.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            t = js["last"] = time.time()
+            m = self.BATCH.search(line)
+            if not m:
+                continue
+            key, b, prev = m.group(1, 2, 3), int(m.group(4)), js["prev"]
+            if prev and prev[0] == key and b > prev[1]:
+                rate = (t - prev[2]) / (b - prev[1])
+                if prev[3]:                      # the first interval of an epoch includes setup
+                    js["rates"].append(rate)
+                    if rate > self.max_s:
+                        self.stop(f"{name}: {rate:.1f} s per batch, limit {self.max_s} s")
+                js["prev"] = (key, b, t, True)
+            else:
+                js["prev"] = (key, b, t, False)
+        rc = p.wait()
+        r = sorted(js["rates"])
+        return {"exit_code": rc, "guard": self.reason,
+                "s_per_batch_median": round(r[len(r) // 2], 3) if r else None,
+                "s_per_batch_max": round(r[-1], 3) if r else None, "batch_intervals": len(r)}
+
+
+LOCAL_IMAGES = Path(os.environ.get("TFU_LOCAL_IMAGE_DIR", "/tmp/nih_images"))
+
+
+def copy_images_local(pngs: list[str]) -> list[str]:
+    """Copy the images from the dataset mount to local disk before training.
+
+    Kaggle mounts nih-chest-xrays/data over the network (gcsfuse): a first read of one image
+    takes 0.1-1 s, and the training loader reads one image at a time (num_workers=0, which
+    keeps the augmentation RNG stream of the paper), so a session spent most of its time
+    waiting for images (seed 45/46 preset A, 2026-10-21). Copying in parallel takes minutes.
+    The files are byte-identical copies; only the place they are read from changes."""
+    from concurrent.futures import ThreadPoolExecutor
+    import hashlib
+    import random
+    need = 50 * 2 ** 30
+    LOCAL_IMAGES.mkdir(parents=True, exist_ok=True)
+    free = shutil.disk_usage(LOCAL_IMAGES).free
+    if free < need:
+        sys.exit(f"{LOCAL_IMAGES} has {free / 2 ** 30:.0f} GiB free, the images need about 45 GiB; "
+                 "refusing to train from the network mount (it is too slow)")
+
+    def copy(p):
+        dst = LOCAL_IMAGES / os.path.basename(p)
+        if not dst.exists() or dst.stat().st_size != os.path.getsize(p):
+            shutil.copyfile(p, dst)
+        return str(dst)
+
+    t0 = time.time()
+    with ThreadPoolExecutor(int(os.environ.get("TFU_COPY_THREADS", "64"))) as ex:
+        local = list(ex.map(copy, pngs))
+    sizes_src = sum(os.path.getsize(p) for p in pngs)
+    sizes_dst = sum(os.path.getsize(p) for p in local)
+    if sizes_src != sizes_dst:
+        sys.exit(f"local image copy is incomplete: {sizes_dst} of {sizes_src} bytes")
+    rng = random.Random(0)                       # spot-check content on a fixed sample
+    for i in rng.sample(range(len(pngs)), 200):
+        a, b = (hashlib.sha256(Path(x).read_bytes()).hexdigest() for x in (pngs[i], local[i]))
+        if a != b:
+            sys.exit(f"local copy of {pngs[i]} differs from the source")
+    print(f"images copied to local disk: {len(local)} files, {sizes_dst / 1e9:.1f} GB in "
+          f"{time.time() - t0:.0f} s (sizes match, 200 sampled files hash-identical)", flush=True)
+    return local
 
 
 def setup(seeds, reuse_name="full_experiment", need_checkpoints=True) -> Path:
@@ -70,6 +225,8 @@ def setup(seeds, reuse_name="full_experiment", need_checkpoints=True) -> Path:
     if not DRY and len(pngs) < 112120:
         sys.exit(f"expected 112,120 NIH images under /kaggle/input, found {len(pngs)}. "
                  "Attach the dataset nih-chest-xrays/data.")
+    if not DRY and os.environ.get("TFU_LOCAL_IMAGES", "1") != "0":
+        pngs = copy_images_local(pngs)
     for p in pngs:
         dst = nih / "images" / os.path.basename(p)
         if not dst.exists():
@@ -119,11 +276,15 @@ def setup(seeds, reuse_name="full_experiment", need_checkpoints=True) -> Path:
             import timm  # noqa: F401
         except ImportError:                                # needs the notebook's internet switch
             subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "timm"])
+    global SETUP_DONE
+    SETUP_DONE = True
     return repo
 
 
 def main() -> int:
     seeds = [int(s) for s in os.environ.get("GA_SEEDS", "42,43,44").split(",")]
+    if not DRY:
+        start_deadlines()
     repo = setup(seeds)
     if DRY:
         print("dry run finished: bundle is complete and the partition matches")
@@ -134,8 +295,14 @@ def main() -> int:
     cfg = repo / "configs" / "ga.yaml"
     cfg.write_text(cfg.read_text().replace("out_dir: experiments/ga_baseline",
                                            f"out_dir: {out.as_posix()}"))
-    rc = subprocess.call([sys.executable, "scripts/run_ga.py"], cwd=repo, env=env)
+    guard = Guard()
+    res = guard.run("run_ga", [sys.executable, "scripts/run_ga.py"], cwd=repo, env=env)
+    guard.done = True
+    print(f"run_ga: {res}", flush=True)
     shutil.rmtree(repo / "data", ignore_errors=True)       # links only; keep the output small
+    rc = res["exit_code"]
+    print("GA SESSION " + ("OK" if rc == 0 else f"FAILED (exit {rc}; guard: {guard.reason})"),
+          flush=True)
     return rc
 
 
