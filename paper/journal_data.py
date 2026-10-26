@@ -5,7 +5,10 @@ text of build_journal.py comes from one place:
 
   * utility, loss-threshold MIA, forget loss, distance to the oracle and wall-clock time:
     final_results.csv of setting A (seeds 42-44 on AWS, 45-46 on Kaggle), setting B
-    (seeds 42-44), the gradient-ascent baseline (42-46) and the anchor controls (42-44);
+    (seeds 42-44 on AWS, 45-46 on Kaggle), the gradient-ascent baseline in setting A (GA,
+    42-46) and in setting B (GB, 42-46, Kaggle) and the anchor controls (42-46, Kaggle);
+  * revision 2 adds the verified Kaggle sessions of ec2_final_run/tfu/experiments/new_seeds_kaggle/returned/ (setting B and
+    anchors for seeds 45-46, GB for seeds 42-46; every session passed verify_return.py);
   * explanation similarity with three explainers on 1,000 test images, localisation
     against the radiologist boxes, deletion faithfulness and the membership audit on the
     full image set: paper/compute_journal_analyses.py, per seed (analysis2/journal/).
@@ -20,14 +23,15 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[1]
 EXP = ROOT / "ec2_final_run/tfu/experiments"
 NEW = EXP / "new_seeds_kaggle"
 JOUR = NEW / "analysis2/journal"
+RET = NEW / "returned"     # verified sessions (setting B 45-46, GB 42-46)
 PAPER = ROOT / "paper"
 
 SEEDS_A = [42, 43, 44, 45, 46]          # setting A and the gradient-ascent baseline
-SEEDS_B = [42, 43, 44]                  # setting B and the anchor controls
+SEEDS_B = [42, 43, 44, 45, 46]          # setting B, the anchor controls and GB
 LAM_A, LAM_B = [0.5, 1], [1, 10, 30, 100]
 L2_W, KD_W = ["1e-05", "0.0001", "0.001"], ["0.1", "1", "10"]
 
@@ -45,7 +49,10 @@ def run_results() -> pd.DataFrame:
     b = pd.read_csv(EXP / "exp_a1/final_results.csv")
     ga_old = pd.read_csv(PAPER / "ga_results.csv")
     ga_new = _read(NEW / "*/new_seeds/ga_baseline/ga_results.csv")
-    anc = _read(NEW / "tfu-anchor-*/anchors/anchor_*_seed_*.csv")
+    anc = pd.concat([_read(NEW / "tfu-anchor-*/anchors/anchor_*_seed_*.csv"),
+                     _read(RET / "seed4[56]_[AX]*/setting_b/*/anchor_*/anchor_*_seed_*.csv")])
+    b = pd.concat([b, _read(RET / "seed4[56]_[AX]*/setting_b/*/sb_*/setting_b_seed_*.csv")])
+    gb = _read(RET / "ga_b_*/ga_b/*/seed_*/ga_results.csv")
     base = pd.concat([a_old, a_new])
     base = base[base.config.isin(["original", "oracle"])].assign(setting="-")
     a = pd.concat([a_old, a_new])
@@ -54,7 +61,8 @@ def run_results() -> pd.DataFrame:
     ga = pd.concat([ga_old, ga_new])
     ga = ga[ga.config.str.startswith("ga")].assign(setting="GA")
     anc = anc[anc.config.str.startswith("anchor")].assign(setting="B")
-    df = pd.concat([base, a, b, ga, anc], ignore_index=True)
+    gb = gb[gb.config.str.startswith("ga")].assign(setting="GB")
+    df = pd.concat([base, a, b, ga, anc, gb], ignore_index=True)
     df["config"] = df.config.str.replace(r"^epu@1\.0$", "epu@1", regex=True)
     assert not df.duplicated(["setting", "seed", "config"]).any()
     return df
@@ -66,7 +74,12 @@ RUN = run_results()
 # Two analysis runs: seeds 42-44 for all settings (analysis_42_44), then the new seeds and
 # the anchor controls (analysis2). A model analysed in both keeps the later row, as in
 # paper/summarise_journal.py; the analysis is deterministic and both runs are self-checked.
-JOUR_DIRS = [NEW / "analysis_42_44/journal", JOUR]
+# Revision 2: the journal folders of the returned sessions come FIRST, so that for the
+# Original/Oracle rows they share with analysis2 (seeds 42-46) the analysis2 row is kept as
+# the reference; their agreement is checked by paper/check_pooling.py.
+RET_JOUR = sorted(RET.glob("seed4[56]_[AX]*/setting_b/*/journal")) +     sorted(RET.glob("ga_b_*/ga_b/*/seed_*/journal"))
+RET_JOUR = [d for d in RET_JOUR if "failed" not in str(d)]
+JOUR_DIRS = RET_JOUR + [NEW / "analysis_42_44/journal", JOUR]
 _KEYS = ["seed", "setting", "config", "explainer", "finding", "quantity"]
 
 
@@ -92,7 +105,7 @@ def _sel(df, setting, config, **kw):
 
 
 def seeds_of(setting):
-    return SEEDS_B if setting == "B" else SEEDS_A
+    return SEEDS_B if setting in ("B", "GB") else SEEDS_A
 
 
 def per_seed(df, setting, config, col, **kw):
@@ -118,7 +131,7 @@ def mean(df, setting, config, col, seeds=None, **kw):
 
 def paired(df, setting, config, col, base=None, base_setting=None, **kw):
     """EPU (or any model) minus its baseline within seed: mean, sd, p (paired t), n_pos, n."""
-    base = base or ("ga" if setting == "GA" else "finetune_retain")
+    base = base or ("ga" if setting in ("GA", "GB") else "finetune_retain")
     a = per_seed(df, setting, config, col, **kw)
     b = per_seed(df, base_setting or setting, base, col, **kw)
     common = a.index.intersection(b.index)

@@ -1,0 +1,19 @@
+seed,setting,config,quantity,logged,recomputed,ok
+45,GB,ga_only,rollout cos to original (96 probes),0.9819614405565904,0.9819614421576262,True
+45,GB,ga_only,rollout iou to original (96 probes),0.6290224635588749,0.6290224635588749,True
+45,GB,ga_only,rollout cos to oracle (96 probes),0.9427111270627644,0.9427111279219389,True
+45,GB,ga_only,rollout iou to oracle (96 probes),0.467121859658735,0.467121859658735,True
+45,GB,ga,rollout cos to original (96 probes),0.9731535602041488,0.9731535594910383,True
+45,GB,ga,rollout iou to original (96 probes),0.5744928064274784,0.5744928064274784,True
+45,GB,ga,rollout cos to oracle (96 probes),0.9576251477499832,0.9576251556475958,True
+45,GB,ga,rollout iou to oracle (96 probes),0.49891458201676,0.49891458201676,True
+45,GB,ga_epu@100,rollout cos to original (96 probes),0.99872546395101,0.9987254658093055,True
+45,GB,ga_epu@100,rollout iou to original (96 probes),0.8650148816020864,0.8650148816020864,True
+45,GB,ga_epu@100,rollout cos to oracle (96 probes),0.9691772760062548,0.9691772765169541,True
+45,GB,ga_epu@100,rollout iou to oracle (96 probes),0.5704949387561506,0.5704949387561506,True
+45,GB,ga_only,macro_auc,0.7511605260894685,0.7511604970129195,True
+45,GB,ga_only,loss MIA AUC,0.4788563416740761,0.4788563684301229,True
+45,GB,ga,macro_auc,0.7800094337199391,0.7800094800487017,True
+45,GB,ga,loss MIA AUC,0.5501463100909708,0.550146298942618,True
+45,GB,ga_epu@100,macro_auc,0.780461821250392,0.7804618322839563,True
+45,GB,ga_epu@100,loss MIA AUC,0.5519057297601632,0.5519057319898337,True

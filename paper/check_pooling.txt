@@ -1,0 +1,12 @@
+sim  cos_to_original  groups with >1 copy:  30  max spread 0.00e+00  tol 2e-04  over tol: 0
+sim  iou_to_original  groups with >1 copy:  30  max spread 0.00e+00  tol 3e-03  over tol: 0
+sim  cos_to_oracle    groups with >1 copy:  30  max spread 0.00e+00  tol 2e-04  over tol: 0
+sim  iou_to_oracle    groups with >1 copy:  30  max spread 0.00e+00  tol 3e-03  over tol: 0
+mia  loss_auc         groups with >1 copy:  10  max spread 0.00e+00  tol 2e-04  over tol: 0
+mia  calibrated_auc   groups with >1 copy:  10  max spread 0.00e+00  tol 1e-02  over tol: 0
+mia  positive_auc     groups with >1 copy:  10  max spread 0.00e+00  tol 1e-02  over tol: 0
+del  deletion_auc     groups with >1 copy:  20  max spread 0.00e+00  tol 2e-03  over tol: 0
+del  random_auc       groups with >1 copy:  20  max spread 0.00e+00  tol 2e-02  over tol: 0
+loc  pointing         groups with >1 copy:  30  max spread 0.00e+00  tol 1e-09  over tol: 0
+self-checks over all sources: 882, mismatches: 0
+POOLING OK

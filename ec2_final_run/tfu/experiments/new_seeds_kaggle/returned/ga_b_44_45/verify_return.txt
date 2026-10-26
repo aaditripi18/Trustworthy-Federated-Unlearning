@@ -1,0 +1,40 @@
+GA setting B, seeds [44, 45], bundle 3f94b7de8784b02f, session 2026-10-23T14:37:14+00:00 -> 2026-10-23T21:18:56+00:00
+PASS  all jobs exited 0: ga_b_44=0, journal_analyses_44=0, ga_b_45=0, journal_analyses_45=0
+PASS  seed 44: journal analyses ran
+PASS  seed 44: self-checks all matched: 18 checks, 0 mismatch(es)
+PASS  seed 45: journal analyses ran
+PASS  seed 45: self-checks all matched: 18 checks, 0 mismatch(es)
+PASS  code bundle is the expected one
+PASS  seed 44: started from the paper's original.pt
+PASS  seed 44: started from the paper's oracle.pt
+PASS  seed 45: started from the paper's original.pt
+PASS  seed 45: started from the paper's oracle.pt
+PASS  every recorded checkpoint is present
+PASS  no unrecorded checkpoint
+PASS  checkpoint SHA-256 match the provenance
+PASS  seed 44: result CSV columns
+PASS  seed 44: seed in every row: [44]
+PASS  seed 44: setting B in every GA row: {'B'}
+PASS  seed 44: every GA model has a row: got ['ga', 'ga_epu@100', 'ga_only']
+PASS  seed 44: repair rounds (0 / 5 / 5): {'ga_only': 0, 'ga': 5, 'ga_epu@100': 5}
+PASS  seed 44: metrics finite
+PASS  seed 44: journal/sim_seed44.csv covers the GA models
+PASS  seed 44: journal/loc_seed44.csv covers the GA models
+PASS  seed 44: journal/del_seed44.csv covers the GA models
+PASS  seed 44: journal/mia_seed44.csv covers the GA models
+PASS  seed 44: journal/util_seed44.csv covers the GA models
+PASS  seed 44: journal/checks_seed44.csv: all ok: 18 rows
+PASS  seed 45: result CSV columns
+PASS  seed 45: seed in every row: [45]
+PASS  seed 45: setting B in every GA row: {'B'}
+PASS  seed 45: every GA model has a row: got ['ga', 'ga_epu@100', 'ga_only']
+PASS  seed 45: repair rounds (0 / 5 / 5): {'ga_only': 0, 'ga': 5, 'ga_epu@100': 5}
+PASS  seed 45: metrics finite
+PASS  seed 45: journal/sim_seed45.csv covers the GA models
+PASS  seed 45: journal/loc_seed45.csv covers the GA models
+PASS  seed 45: journal/del_seed45.csv covers the GA models
+PASS  seed 45: journal/mia_seed45.csv covers the GA models
+PASS  seed 45: journal/util_seed45.csv covers the GA models
+PASS  seed 45: journal/checks_seed45.csv: all ok: 18 rows
+
+37 passed, 0 failed

@@ -1,0 +1,25 @@
+seed 46, preset A, bundle 3f94b7de8784b02f, session 2026-10-21T08:19:34+00:00 -> 2026-10-21T15:07:54+00:00
+PASS  all jobs exited 0: anchor_l2_0.001=0, sb_A=0, anchor_kd_10=0, journal_analyses=0
+PASS  journal analyses ran
+PASS  self-checks all matched: 36 checks, 0 mismatch(es)
+PASS  code bundle is the expected one
+PASS  started from the paper's original.pt
+PASS  started from the paper's oracle.pt
+PASS  every recorded checkpoint is present
+PASS  no unrecorded checkpoint
+PASS  checkpoint SHA-256 match the provenance
+PASS  result CSVs found: sb_A/setting_b_seed_46_A.csv, anchor_kd_10/anchor_kd_seed_46.csv, anchor_l2_0.001/anchor_l2_seed_46.csv
+PASS  result CSV columns
+PASS  seed in every row: [46]
+PASS  every planned model has a result row: got ['anchor_kd@10', 'anchor_l2@0.001', 'epu@100', 'finetune_retain']
+PASS  setting B: 5 rounds for every new model: [5]
+PASS  metrics finite
+PASS  journal/sim_seed46.csv covers the models
+PASS  journal/loc_seed46.csv covers the models
+PASS  journal/del_seed46.csv covers the models
+PASS  journal/mia_seed46.csv covers the models
+PASS  journal/util_seed46.csv covers the models
+PASS  journal/checks_seed46.csv: all ok: 36 rows
+
+21 passed, 0 failed
+exit 0

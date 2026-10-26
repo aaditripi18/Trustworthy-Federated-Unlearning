@@ -4,10 +4,18 @@ Scripts, figures and derived results behind the paper
 *Attention-Fidelity-Preserving Federated Unlearning with Vision Transformers for Chest X-Rays*.
 
 All numbers are computed from the run outputs in
-`ec2_final_run/tfu/experiments/{full_experiment,exp_a1,ga_kaggle}/`.
+`ec2_final_run/tfu/experiments/{full_experiment,exp_a1,ga_kaggle,new_seeds_kaggle}/`.
+The verified Kaggle sessions for setting B and the anchors (seeds 45–46) and for gradient
+ascent with the setting-B repair (GB, seeds 42–46) are in
+`ec2_final_run/tfu/experiments/new_seeds_kaggle/returned/`, each with its `verify_return.txt`.
 
 | File | Purpose |
 |---|---|
+| `journal_data.py` | Pools every per-seed result (seeds 42–46 for all settings) into the tables, figures and numbers of the paper, the README and the local dashboard |
+| `check_pooling.py`, `check_pooling.txt` | Audit of the pooling: every model has five seeds, duplicate Original/Oracle rows agree, 660 self-checks without mismatch |
+| `compare_3v5.py`, `compare_3v5.csv` | Every setting-B, anchor and GB contrast with three and with five seeds, raw and Holm-adjusted p-values |
+| `make_journal_figs.py` | Figures 2–5; writes every plotted value to `figures/source_data/` |
+| `compute_journal_analyses.py` | Rollout, Chefer and Grad-CAM maps, radiologist-box localization, deletion test and the full-image membership audit, per seed |
 | `make_overview_fig.py` | Fig. 1, three-panel block diagram |
 | `make_paper_figs.py` | Data figures, from `final_results.csv` and `run.log` (the paper uses the training and dose-response figures) |
 | `make_qualitative_fig.py` | Fig. 4, attention-rollout maps (needs the model checkpoints) |

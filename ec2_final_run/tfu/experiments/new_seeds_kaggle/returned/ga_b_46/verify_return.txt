@@ -1,0 +1,24 @@
+GA setting B, seeds [46], bundle 3f94b7de8784b02f, session 2026-10-21T15:04:14+00:00 -> 2026-10-21T21:31:21+00:00
+PASS  all jobs exited 0: ga_b_46=0, journal_analyses_46=0
+PASS  seed 46: journal analyses ran
+PASS  seed 46: self-checks all matched: 18 checks, 0 mismatch(es)
+PASS  code bundle is the expected one
+PASS  seed 46: started from the paper's original.pt
+PASS  seed 46: started from the paper's oracle.pt
+PASS  every recorded checkpoint is present
+PASS  no unrecorded checkpoint
+PASS  checkpoint SHA-256 match the provenance
+PASS  seed 46: result CSV columns
+PASS  seed 46: seed in every row: [46]
+PASS  seed 46: setting B in every GA row: {'B'}
+PASS  seed 46: every GA model has a row: got ['ga', 'ga_epu@100', 'ga_only']
+PASS  seed 46: repair rounds (0 / 5 / 5): {'ga_only': 0, 'ga': 5, 'ga_epu@100': 5}
+PASS  seed 46: metrics finite
+PASS  seed 46: journal/sim_seed46.csv covers the GA models
+PASS  seed 46: journal/loc_seed46.csv covers the GA models
+PASS  seed 46: journal/del_seed46.csv covers the GA models
+PASS  seed 46: journal/mia_seed46.csv covers the GA models
+PASS  seed 46: journal/util_seed46.csv covers the GA models
+PASS  seed 46: journal/checks_seed46.csv: all ok: 18 rows
+
+21 passed, 0 failed

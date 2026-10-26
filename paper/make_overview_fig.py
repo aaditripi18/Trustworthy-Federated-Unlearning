@@ -156,7 +156,7 @@ def main():
                            (r"Original $\theta_o$", False), (r"Oracle $\theta^*$", False),
                            (r"Plain ($\lambda$ = 0)", False), (r"EPU ($\lambda$ > 0)", False),
                            ("", False), ("Baseline", True), ("GA, GA+EPU", False),
-                           ("", False), ("Controls", True), ("L2-SP,", False),
+                           ("repair A or B", False), ("", False), ("Controls", True), ("L2-SP,", False),
                            ("distillation", False)])
     ax.add_patch(Rectangle((1637, 126), 333, 1028, fc="none", ec=PANEL, lw=0.6, zorder=1))
     arrow(ax, [(1581, 640), (1637, 640)])
@@ -168,9 +168,8 @@ def main():
          "radiologist boxes;", "deletion test"])
     box(ax, 1654, 897, 1953, 1114, "Efficiency", ["wall-clock time,", "speed-up vs. Oracle"])
 
-    txt(ax, 1000, 1274, "Seeds 42–46 (setting A, gradient ascent) and 42–44 (setting B, anchor "
-        "controls): split, partition and training repeated per seed.   NVIDIA Tesla T4; PyTorch "
-        "and timm.", style="italic")
+    txt(ax, 1000, 1274, "Seeds 42–46 for every setting, baseline and control: split, partition "
+        "and training repeated per seed.   NVIDIA Tesla T4; PyTorch and timm.", style="italic")
 
     fig.savefig(OUT / "fig_overview.png")
     plt.close(fig)

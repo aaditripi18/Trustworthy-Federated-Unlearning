@@ -1,0 +1,24 @@
+seed 45, preset X1, bundle 3f94b7de8784b02f, session 2026-10-22T03:13:27+00:00 -> 2026-10-22T10:07:55+00:00
+PASS  all jobs exited 0: sb_X1b=0, sb_X1a=0, anchor_l2_1e-05=0, journal_analyses=0
+PASS  journal analyses ran
+PASS  self-checks all matched: 42 checks, 0 mismatch(es)
+PASS  code bundle is the expected one
+PASS  started from the paper's original.pt
+PASS  started from the paper's oracle.pt
+PASS  every recorded checkpoint is present
+PASS  no unrecorded checkpoint
+PASS  checkpoint SHA-256 match the provenance
+PASS  result CSVs found: sb_X1a/setting_b_seed_45_X1a.csv, sb_X1b/setting_b_seed_45_X1b.csv, anchor_l2_1e-05/anchor_l2_seed_45.csv
+PASS  result CSV columns
+PASS  seed in every row: [45]
+PASS  every planned model has a result row: got ['anchor_l2@1e-05', 'epu@1', 'epu@10', 'epu@30']
+PASS  setting B: 5 rounds for every new model: [5]
+PASS  metrics finite
+PASS  journal/sim_seed45.csv covers the models
+PASS  journal/loc_seed45.csv covers the models
+PASS  journal/del_seed45.csv covers the models
+PASS  journal/mia_seed45.csv covers the models
+PASS  journal/util_seed45.csv covers the models
+PASS  journal/checks_seed45.csv: all ok: 42 rows
+
+21 passed, 0 failed

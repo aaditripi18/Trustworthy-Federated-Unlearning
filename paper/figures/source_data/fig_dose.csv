@@ -1,0 +1,101 @@
+panel,setting,model,lambda,seed,iou_to_original,iou_to_oracle
+(a) stability,A,finetune_retain,0.00000,42,0.70566,
+(a) stability,A,finetune_retain,0.00000,43,0.70219,
+(a) stability,A,finetune_retain,0.00000,44,0.71928,
+(a) stability,A,finetune_retain,0.00000,45,0.68756,
+(a) stability,A,finetune_retain,0.00000,46,0.72078,
+(a) stability,A,epu@0.5,0.50000,42,0.79484,
+(a) stability,A,epu@0.5,0.50000,43,0.79690,
+(a) stability,A,epu@0.5,0.50000,44,0.80668,
+(a) stability,A,epu@0.5,0.50000,45,0.77948,
+(a) stability,A,epu@0.5,0.50000,46,0.77777,
+(a) stability,A,epu@1,1.00000,42,0.81594,
+(a) stability,A,epu@1,1.00000,43,0.81627,
+(a) stability,A,epu@1,1.00000,44,0.82351,
+(a) stability,A,epu@1,1.00000,45,0.79430,
+(a) stability,A,epu@1,1.00000,46,0.79746,
+(a) stability,B,finetune_retain,0.00000,42,0.59583,
+(a) stability,B,finetune_retain,0.00000,43,0.56315,
+(a) stability,B,finetune_retain,0.00000,44,0.63257,
+(a) stability,B,finetune_retain,0.00000,45,0.57263,
+(a) stability,B,finetune_retain,0.00000,46,0.65957,
+(a) stability,B,epu@1,1.00000,42,0.71686,
+(a) stability,B,epu@1,1.00000,43,0.73208,
+(a) stability,B,epu@1,1.00000,44,0.74703,
+(a) stability,B,epu@1,1.00000,45,0.69922,
+(a) stability,B,epu@1,1.00000,46,0.73393,
+(a) stability,B,epu@10,10.00000,42,0.78419,
+(a) stability,B,epu@10,10.00000,43,0.79247,
+(a) stability,B,epu@10,10.00000,44,0.80634,
+(a) stability,B,epu@10,10.00000,45,0.78074,
+(a) stability,B,epu@10,10.00000,46,0.80034,
+(a) stability,B,epu@30,30.00000,42,0.83164,
+(a) stability,B,epu@30,30.00000,43,0.83503,
+(a) stability,B,epu@30,30.00000,44,0.83635,
+(a) stability,B,epu@30,30.00000,45,0.81617,
+(a) stability,B,epu@30,30.00000,46,0.82826,
+(a) stability,B,epu@100,100.00000,42,0.87468,
+(a) stability,B,epu@100,100.00000,43,0.87265,
+(a) stability,B,epu@100,100.00000,44,0.87598,
+(a) stability,B,epu@100,100.00000,45,0.86897,
+(a) stability,B,epu@100,100.00000,46,0.86104,
+(a) stability,B,anchor_l2@0.001,,42,0.63162,
+(a) stability,B,anchor_l2@0.001,,43,0.64307,
+(a) stability,B,anchor_l2@0.001,,44,0.66964,
+(a) stability,B,anchor_l2@0.001,,45,0.60712,
+(a) stability,B,anchor_l2@0.001,,46,0.67234,
+(a) stability,B,anchor_kd@10,,42,0.72976,
+(a) stability,B,anchor_kd@10,,43,0.57956,
+(a) stability,B,anchor_kd@10,,44,0.69808,
+(a) stability,B,anchor_kd@10,,45,0.65640,
+(a) stability,B,anchor_kd@10,,46,0.73548,
+(b) oracle fidelity,A,finetune_retain,0.00000,42,,0.48355
+(b) oracle fidelity,A,finetune_retain,0.00000,43,,0.54432
+(b) oracle fidelity,A,finetune_retain,0.00000,44,,0.56781
+(b) oracle fidelity,A,finetune_retain,0.00000,45,,0.53283
+(b) oracle fidelity,A,finetune_retain,0.00000,46,,0.54503
+(b) oracle fidelity,A,epu@0.5,0.50000,42,,0.48397
+(b) oracle fidelity,A,epu@0.5,0.50000,43,,0.55241
+(b) oracle fidelity,A,epu@0.5,0.50000,44,,0.55074
+(b) oracle fidelity,A,epu@0.5,0.50000,45,,0.53381
+(b) oracle fidelity,A,epu@0.5,0.50000,46,,0.54876
+(b) oracle fidelity,A,epu@1,1.00000,42,,0.48440
+(b) oracle fidelity,A,epu@1,1.00000,43,,0.55503
+(b) oracle fidelity,A,epu@1,1.00000,44,,0.54713
+(b) oracle fidelity,A,epu@1,1.00000,45,,0.53739
+(b) oracle fidelity,A,epu@1,1.00000,46,,0.54201
+(b) oracle fidelity,B,finetune_retain,0.00000,42,,0.46332
+(b) oracle fidelity,B,finetune_retain,0.00000,43,,0.49102
+(b) oracle fidelity,B,finetune_retain,0.00000,44,,0.54849
+(b) oracle fidelity,B,finetune_retain,0.00000,45,,0.48866
+(b) oracle fidelity,B,finetune_retain,0.00000,46,,0.53065
+(b) oracle fidelity,B,epu@1,1.00000,42,,0.48630
+(b) oracle fidelity,B,epu@1,1.00000,43,,0.53702
+(b) oracle fidelity,B,epu@1,1.00000,44,,0.52314
+(b) oracle fidelity,B,epu@1,1.00000,45,,0.53336
+(b) oracle fidelity,B,epu@1,1.00000,46,,0.53588
+(b) oracle fidelity,B,epu@10,10.00000,42,,0.48960
+(b) oracle fidelity,B,epu@10,10.00000,43,,0.54553
+(b) oracle fidelity,B,epu@10,10.00000,44,,0.53911
+(b) oracle fidelity,B,epu@10,10.00000,45,,0.54339
+(b) oracle fidelity,B,epu@10,10.00000,46,,0.53212
+(b) oracle fidelity,B,epu@30,30.00000,42,,0.48061
+(b) oracle fidelity,B,epu@30,30.00000,43,,0.55480
+(b) oracle fidelity,B,epu@30,30.00000,44,,0.54285
+(b) oracle fidelity,B,epu@30,30.00000,45,,0.55059
+(b) oracle fidelity,B,epu@30,30.00000,46,,0.53348
+(b) oracle fidelity,B,epu@100,100.00000,42,,0.48519
+(b) oracle fidelity,B,epu@100,100.00000,43,,0.55970
+(b) oracle fidelity,B,epu@100,100.00000,44,,0.54076
+(b) oracle fidelity,B,epu@100,100.00000,45,,0.54803
+(b) oracle fidelity,B,epu@100,100.00000,46,,0.53734
+(b) oracle fidelity,B,anchor_l2@0.001,,42,,0.47420
+(b) oracle fidelity,B,anchor_l2@0.001,,43,,0.53175
+(b) oracle fidelity,B,anchor_l2@0.001,,44,,0.55821
+(b) oracle fidelity,B,anchor_l2@0.001,,45,,0.51913
+(b) oracle fidelity,B,anchor_l2@0.001,,46,,0.54196
+(b) oracle fidelity,B,anchor_kd@10,,42,,0.44068
+(b) oracle fidelity,B,anchor_kd@10,,43,,0.46592
+(b) oracle fidelity,B,anchor_kd@10,,44,,0.53761
+(b) oracle fidelity,B,anchor_kd@10,,45,,0.49123
+(b) oracle fidelity,B,anchor_kd@10,,46,,0.52807

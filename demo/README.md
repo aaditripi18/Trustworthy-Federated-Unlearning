@@ -61,7 +61,7 @@ If your folders differ, just edit the three paths at the top of the sidebar.
 4. **(3 min) Tab 3 — Results.** Walk setting A, the λ-sweep, the membership
    audit, the gradient-ascent baseline and the verdict.
 5. **(1 min) Honesty + scope.** State clearly: this is a research prototype
-   (TRL 4), validated in simulation on the NIH benchmark with three seeds. EPU
+   (TRL 4), validated in simulation on the NIH benchmark with five seeds (42–46). EPU
    keeps attention maps closer to the pre-unlearning model in every seed, does
    not bring them closer to the retrain oracle, and after gradient ascent keeps
    slightly more of the membership trace. Clinical deployment is future work.
