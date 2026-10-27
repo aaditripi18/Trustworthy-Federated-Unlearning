@@ -62,3 +62,6 @@ paper/to_pdf*.ps1
 paper/forgetting_cache/
 paper/*.log
 docs/PUBLISHED_WORK_COMPARISON_PLAN.md
+
+# Project-I report (personal details) and its build files
+report_project1/
