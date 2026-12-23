@@ -2,6 +2,8 @@
 
 **Local dashboard only: `streamlit run demo/streamlit_app.py`** (nothing is hosted online)
 
+Archived on Zenodo: https://doi.org/10.5281/zenodo.25560785
+
 When a hospital leaves a federated learning consortium, its contribution has to be
 removed from the shared model. Federated unlearning methods are judged on two
 things: did accuracy survive, and can a membership-inference attack still find the
