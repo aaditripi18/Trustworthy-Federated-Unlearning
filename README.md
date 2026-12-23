@@ -19,7 +19,7 @@ preservation caused by that term or by any pull toward the original model, does
 it carry over to explanations EPU never optimizes, do the maps still point at the
 finding a radiologist marked, and does it cost forgetting?
 
-> Status: journal manuscript in preparation. DeiT-Small ViT on NIH ChestX-ray14,
+> Status: journal manuscript under review. DeiT-Small ViT on NIH ChestX-ray14,
 > five patient-disjoint non-IID clients, client 0 forgotten. Five seeds (42–46) for
 > every setting, both gradient-ascent variants and all anchor controls. One dataset,
 > one backbone, one forgotten client.
