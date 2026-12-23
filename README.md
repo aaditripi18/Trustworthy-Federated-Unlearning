@@ -147,20 +147,6 @@ radiograph, and every result above, read from the same files as the paper. It is
 meant to run on your own machine only: `.streamlit/config.toml` binds it to
 `localhost` and hides Streamlit's Deploy button. See [demo/README.md](demo/README.md).
 
-## Limitations
-
-- **One dataset, one backbone, one forgotten client.** Five seeds for every
-  setting give paired tests of limited power; the Original and the Oracle differ by
-  only 0.001 macro-AUROC, so removing this client barely changes the model.
-- **The audit is an auditor's tool.** The calibrated attacks need the retrained
-  oracle, and no shadow-model attacks were run.
-- **Boxes and deletion are not clinical correctness.** Eight boxed findings on a
-  few hundred held-out images, and ChestX-ray14 labels are noisy.
-- **No validation-based model selection** after unlearning; it might have avoided
-  the strong setting's accuracy loss.
-- **Two hardware platforms** (AWS and Kaggle T4), so cost is compared only within
-  the AWS runs.
-
 ## Reproduce
 
 Each run writes its configuration, seed, library versions and source revision next
