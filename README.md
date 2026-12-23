@@ -183,5 +183,5 @@ tests/          unit and integration tests
 
 ## Licence
 
-No licence has been chosen yet, so all rights are reserved. The NIH ChestX-ray14
-images are not redistributed.
+MIT, see [LICENSE](LICENSE). It covers the code and results in this repository, not
+the NIH ChestX-ray14 images, which are not redistributed and keep their own terms.
